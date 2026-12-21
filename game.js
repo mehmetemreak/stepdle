@@ -4,7 +4,7 @@
   // --- Constants & Config ---
   const EPOCH_UTC_MS = Date.UTC(2026, 11, 21); // Dec 21, 2026 = Puzzle #1
   const STORAGE_STATS_KEY = "stepdle_stats_v3";
-  const STORAGE_DAILY_KEY = "stepdle_daily_state_v3";
+  const STORAGE_DAILY_KEY = "stepdle_daily_state_v4";
   const STORAGE_SEEN_HELP_KEY = "stepdle_seen_help_v1";
 
   const BOARD_PRESETS = {
@@ -85,22 +85,38 @@
     return Math.max(1, diffDays + 1);
   }
 
-  // Adjacent stepping-stone path: |path[s] - path[s-1]| <= 1
-  function generatePath(rows, cols, seedStr) {
-    const rng = seedStr ? mulberry32(hashSeed(seedStr)) : Math.random;
+  // Seeded path generator with Mulberry32 warm-up and max-3-straight guard.
+  // Adjacent stepping-stone path by default; unconstrained when freeform=true (Chaos).
+  function generatePath(rows, cols, seedStr, freeform = false) {
+    let rng;
+    if (seedStr) {
+      rng = mulberry32(hashSeed(seedStr));
+      // Warm up PRNG so consecutive date strings have zero Step-1 correlation
+      for (let i = 0; i < 4; i++) rng();
+    } else {
+      rng = Math.random;
+    }
+
     const path = [];
     for (let c = 0; c < cols; c++) {
-      if (c === 0) {
-        path.push(Math.floor(rng() * rows));
+      let candidates = [];
+      if (c === 0 || freeform) {
+        for (let r = 0; r < rows; r++) candidates.push(r);
       } else {
         const prev = path[c - 1];
-        const candidates = [];
         for (let dr = -1; dr <= 1; dr++) {
           const r = prev + dr;
           if (r >= 0 && r < rows) candidates.push(r);
         }
-        path.push(candidates[Math.floor(rng() * candidates.length)]);
       }
+
+      // Anti-boring guard: never place >3 identical rows in a row
+      if (c >= 3 && path[c - 1] === path[c - 2] && path[c - 2] === path[c - 3]) {
+        const filtered = candidates.filter((r) => r !== path[c - 1]);
+        if (filtered.length > 0) candidates = filtered;
+      }
+
+      path.push(candidates[Math.floor(rng() * candidates.length)]);
     }
     return path;
   }
@@ -166,6 +182,7 @@
   let state = {
     boardMode: "daily", // daily | survivor | practice
     ruleMode: "classic", // classic | flash | deduction
+    chaos: false, // freeform path (Practice + Peek only)
     rows: 5,
     cols: 12,
     path: [],
@@ -226,6 +243,7 @@
     enterPracticeBtn: document.getElementById("enterPracticeBtn"),
     exitPracticeBtn: document.getElementById("exitPracticeBtn"),
     practiceSizeSelect: document.getElementById("practiceSizeSelect"),
+    chaosToggleBtn: document.getElementById("chaosToggleBtn"),
     newBoardBtn: document.getElementById("newBoardBtn"),
     shareInlineBtn: document.getElementById("shareInlineBtn"),
     helpBtn: document.getElementById("helpBtn"),
@@ -236,6 +254,7 @@
     sheetEnterPracticeBtn: document.getElementById("sheetEnterPracticeBtn"),
     sheetPracticeControls: document.getElementById("sheetPracticeControls"),
     sheetPracticeSize: document.getElementById("sheetPracticeSize"),
+    sheetChaosToggleBtn: document.getElementById("sheetChaosToggleBtn"),
     sheetNewBoardBtn: document.getElementById("sheetNewBoardBtn"),
     sheetRuleGroup: document.getElementById("sheetRuleGroup"),
     sheetRuleDesc: document.getElementById("sheetRuleDesc"),
@@ -378,9 +397,14 @@
     return `${state.boardMode}:${state.ruleMode}`;
   }
 
+  function isChaosActive() {
+    return state.boardMode === "practice" && state.ruleMode === "flash" && state.chaos;
+  }
+
   function getStatsModeKey() {
     if (state.boardMode === "practice") {
-      return `practice:${state.rows}x${state.cols}:${state.ruleMode}`;
+      const suffix = isChaosActive() ? ":chaos" : "";
+      return `practice:${state.rows}x${state.cols}:${state.ruleMode}${suffix}`;
     }
     return `${state.boardMode}:${state.ruleMode}`;
   }
@@ -390,7 +414,7 @@
   }
 
   function isRowReachable(row, col) {
-    if (col === 0) return true;
+    if (col === 0 || isChaosActive()) return true;
     const prevRow = state.path[col - 1];
     return Math.abs(row - prevRow) <= 1;
   }
@@ -438,9 +462,26 @@
       });
     });
 
-    el.mobileChipText.textContent = `${BOARD_PRESETS[state.boardMode].label} · ${RULE_LABELS[state.ruleMode]}`;
-    el.ruleDesc.textContent = RULE_DESCRIPTIONS[state.ruleMode];
-    el.sheetRuleDesc.textContent = RULE_DESCRIPTIONS[state.ruleMode];
+    const chipRule = isChaosActive() ? "Chaos" : RULE_LABELS[state.ruleMode];
+    el.mobileChipText.textContent = `${BOARD_PRESETS[state.boardMode].label} · ${chipRule}`;
+    el.ruleDesc.textContent = isChaosActive()
+      ? "See the whole path once, then replay from memory. Any tile can be next."
+      : RULE_DESCRIPTIONS[state.ruleMode];
+    el.sheetRuleDesc.textContent = el.ruleDesc.textContent;
+
+    const showChaos = isPractice && state.ruleMode === "flash";
+    const chaosOn = isChaosActive();
+    el.chaosToggleBtn.classList.toggle("hidden", !showChaos);
+    el.chaosToggleBtn.classList.toggle("is-on", chaosOn);
+    el.chaosToggleBtn.setAttribute("aria-pressed", String(chaosOn));
+    el.chaosToggleBtn.textContent = chaosOn ? "Chaos: On" : "Chaos";
+
+    el.sheetChaosToggleBtn.classList.toggle("hidden", !showChaos);
+    el.sheetChaosToggleBtn.classList.toggle("is-on", chaosOn);
+    el.sheetChaosToggleBtn.setAttribute("aria-pressed", String(chaosOn));
+    el.sheetChaosToggleBtn.textContent = chaosOn
+      ? "Chaos: On (any tile next)"
+      : "Chaos: Off (any tile next)";
   }
 
   // --- Board Initialization ---
@@ -501,10 +542,12 @@
     } else {
       if (forceNewPractice || state.path.length !== cols) {
         state.practiceSeed = Date.now() + Math.floor(Math.random() * 1e6);
-        state.path = generatePath(rows, cols, null);
+        state.path = generatePath(rows, cols, null, isChaosActive());
       }
       resetRunCounters(cols);
-      el.puzzleBadge.textContent = `Practice ${rows}×${cols}`;
+      el.puzzleBadge.textContent = isChaosActive()
+        ? `Practice ${rows}×${cols} · Chaos`
+        : `Practice ${rows}×${cols}`;
     }
 
     const isPractice = state.boardMode === "practice";
@@ -900,7 +943,7 @@
     const puzzleNum = getPuzzleNumber();
     const header =
       state.boardMode === "practice"
-        ? `STEPDLE Practice (${state.rows}×${state.cols})`
+        ? `STEPDLE Practice (${state.rows}×${state.cols}${isChaosActive() ? " · Chaos" : ""})`
         : `STEPDLE ${BOARD_PRESETS[state.boardMode].label} #${puzzleNum} (${state.rows}×${state.cols})`;
 
     let modeLine;
@@ -1017,7 +1060,7 @@
 
     const modeLabel =
       state.boardMode === "practice"
-        ? `Practice ${state.rows}×${state.cols} · ${RULE_LABELS[state.ruleMode]}`
+        ? `Practice ${state.rows}×${state.cols} · ${isChaosActive() ? "Peek · Chaos" : RULE_LABELS[state.ruleMode]}`
         : `${BOARD_PRESETS[state.boardMode].label} · ${RULE_LABELS[state.ruleMode]}`;
     el.statsModeScope.textContent = modeLabel;
 
@@ -1114,6 +1157,17 @@
   el.enterPracticeBtn.addEventListener("click", () => switchBoardMode("practice", false));
   el.exitPracticeBtn.addEventListener("click", () => switchBoardMode("daily", false));
   el.sheetEnterPracticeBtn.addEventListener("click", () => switchBoardMode("practice", true));
+
+  el.chaosToggleBtn.addEventListener("click", () => {
+    state.chaos = !state.chaos;
+    initGame(true);
+  });
+
+  el.sheetChaosToggleBtn.addEventListener("click", () => {
+    state.chaos = !state.chaos;
+    closeModal(el.modeSheet);
+    initGame(true);
+  });
 
   el.newBoardBtn.addEventListener("click", () => initGame(true));
 

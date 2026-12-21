@@ -109,6 +109,7 @@
           <option value="6x20">6×20 (Survivor size)</option>
           <option value="4x8">4×8 (Quick)</option>
         </select>
+        <button type="button" id="chaosToggleBtn" class="btn secondary desktop-only hidden" aria-pressed="false" title="Any tile in the next step (Peek only)">Chaos</button>
         <button type="button" id="newBoardBtn" class="btn secondary desktop-only hidden">New board</button>
         <button type="button" id="shareInlineBtn" class="btn primary hidden">See result</button>
       </div>
@@ -159,13 +160,16 @@
         <div class="sheet-section sheet-divider">
           <div class="sheet-label">Practice</div>
           <button type="button" id="sheetEnterPracticeBtn" class="btn secondary full">Play Practice</button>
-          <div id="sheetPracticeControls" class="sheet-practice-row hidden">
-            <select id="sheetPracticeSize" class="size-select" aria-label="Practice board size">
-              <option value="5x12">5×12 (Daily size)</option>
-              <option value="6x20">6×20 (Survivor size)</option>
-              <option value="4x8">4×8 (Quick)</option>
-            </select>
-            <button type="button" id="sheetNewBoardBtn" class="btn secondary">New board</button>
+          <div id="sheetPracticeControls" class="sheet-practice-col hidden">
+            <div class="sheet-practice-row">
+              <select id="sheetPracticeSize" class="size-select" aria-label="Practice board size">
+                <option value="5x12">5×12 (Daily size)</option>
+                <option value="6x20">6×20 (Survivor size)</option>
+                <option value="4x8">4×8 (Quick)</option>
+              </select>
+              <button type="button" id="sheetNewBoardBtn" class="btn secondary">New board</button>
+            </div>
+            <button type="button" id="sheetChaosToggleBtn" class="btn secondary full hidden" aria-pressed="false">Chaos: Off (any tile next)</button>
           </div>
         </div>
       </div>
@@ -196,6 +200,11 @@
           <div class="legend-item"><span class="swatch best-cue">7</span> Best step</div>
         </div>
         <p class="small-note keyboard-only">Keyboard: press <kbd>1</kbd>–<kbd id="helpMaxKey">5</kbd> to pick a tile in the active step.</p>
+        <div class="modal-links">
+          <a id="feedbackLink" href="https://github.com/mehmetemreak/stepdle/issues/new" target="_blank" rel="noopener noreferrer">Send feedback</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/mehmetemreak/stepdle" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
       </div>
     </div>
   </div>

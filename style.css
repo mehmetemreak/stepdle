@@ -614,6 +614,12 @@ kbd {
   background: #2b313a;
 }
 
+.btn.secondary.is-on {
+  background: var(--active-bg);
+  border-color: var(--safe-bright);
+  color: var(--safe-bright);
+}
+
 .btn.full {
   width: 100%;
   font-size: 0.94rem;
@@ -745,6 +751,12 @@ kbd {
   margin-top: 2px;
 }
 
+.sheet-practice-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .sheet-practice-row {
   display: flex;
   gap: 8px;
@@ -811,6 +823,28 @@ kbd {
 .small-note {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.modal-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.modal-links a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.modal-links a:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 
 .win-banner {
