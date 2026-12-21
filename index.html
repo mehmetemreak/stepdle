@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>STEPDLE — Daily memory path puzzle</title>
+  <title>Tiptoe — Daily memory path puzzle</title>
   <meta name="description" content="A daily memory path puzzle. Find the safe tile on every step, then do it again from memory." />
-  <meta property="og:title" content="STEPDLE" />
+  <meta property="og:title" content="Tiptoe" />
   <meta property="og:description" content="A daily memory path puzzle. Find the safe tile on every step, then do it again from memory." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mehmetemreak.github.io/stepdle/" />
@@ -13,6 +13,23 @@
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      var p = "stone";
+      var m = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        var saved = JSON.parse(localStorage.getItem("tiptoe_theme_v1") || "null");
+        if (saved && (saved.palette === "stone" || saved.palette === "dusk")) p = saved.palette;
+        if (saved && (saved.mode === "light" || saved.mode === "dark")) m = saved.mode;
+      } catch (_) {}
+      document.documentElement.dataset.palette = p;
+      document.documentElement.dataset.mode = m;
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -22,7 +39,7 @@
         <button type="button" id="helpBtn" class="icon-btn" aria-label="How to play">?</button>
       </div>
       <div class="brand">
-        <h1>STEPDLE</h1>
+        <h1 class="wordmark" aria-label="Tiptoe"><span aria-hidden="true">t</span><span aria-hidden="true">i</span><span aria-hidden="true">p</span><span class="wordmark-accent" aria-hidden="true">t</span><span aria-hidden="true">o</span><span aria-hidden="true">e</span></h1>
         <span id="puzzleBadge" class="badge desktop-only">Daily #1</span>
         <button type="button" id="mobileModeChip" class="mode-chip mobile-only" aria-haspopup="dialog" aria-controls="modeSheet" aria-label="Change mode or view run details">
           <span id="mobileChipText">Daily · Classic</span>
@@ -30,6 +47,7 @@
         </button>
       </div>
       <div class="topbar-right">
+        <button type="button" id="themeModeBtn" class="icon-btn" aria-label="Switch to dark mode" title="Toggle light or dark mode">☾</button>
         <button type="button" id="statsBtn" class="icon-btn" aria-label="Statistics">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="20" x2="18" y2="10"></line>
@@ -98,8 +116,12 @@
     </main>
 
     <footer class="footer-bar">
-      <div class="footer-left keyboard-only">
-        <span class="hint-text">Keys <kbd>1</kbd>–<kbd id="maxKeyHint">5</kbd> pick a tile in the active step</span>
+      <div class="footer-left">
+        <span class="hint-text keyboard-only">Keys <kbd>1</kbd>–<kbd id="maxKeyHint">5</kbd> pick a tile in the active step</span>
+        <div class="palette-switch desktop-only" id="desktopPaletteGroup" role="group" aria-label="Color palette">
+          <button type="button" class="palette-pill active" data-palette="stone" aria-pressed="true">Stone</button>
+          <button type="button" class="palette-pill" data-palette="dusk" aria-pressed="false">Dusk</button>
+        </div>
       </div>
       <div class="footer-actions">
         <button type="button" id="enterPracticeBtn" class="btn secondary desktop-only">Play Practice</button>
@@ -172,6 +194,14 @@
               </select>
               <button type="button" id="sheetNewBoardBtn" class="btn secondary">New board</button>
             </div>
+          </div>
+        </div>
+
+        <div class="sheet-section sheet-divider sheet-theme-row">
+          <div class="sheet-label">Palette</div>
+          <div class="palette-switch sheet-palette" id="sheetPaletteGroup" role="group" aria-label="Color palette">
+            <button type="button" class="palette-pill active" data-palette="stone" aria-pressed="true">Stone</button>
+            <button type="button" class="palette-pill" data-palette="dusk" aria-pressed="false">Dusk</button>
           </div>
         </div>
       </div>

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiptoe — Theme UX Demo (Option 1 vs Option 2)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #111216;
+      color: #e4e4e7;
+      padding: 32px 20px;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 820px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 24px;
+    }
+    .col-label {
+      font-size: 0.78rem;
+      color: #a1a1aa;
+      margin-bottom: 10px;
+    }
+    .col-label strong { color: #fafafa; }
+
+    /* Shared themes */
+    .phone[data-theme="light-a"] {
+      --bg: #F3F1EC; --surface: #E7E3DA; --tile: #DDD7CB; --tile-edge: #BEB6A5;
+      --ink: #222623; --muted: #606761; --border: #CFC8BA;
+      --safe: #2F6B5D; --safe-edge: #1E493F; --on-safe: #F7F6F2;
+      --miss: #D4952A; --miss-edge: #A36E16; --on-miss: #211604;
+      --slip: #B8324F; --slip-edge: #871F36;
+      --active-bg: #FAF8F3; --active-edge: #2F6B5D;
+    }
+    .phone[data-theme="dark-a"] {
+      --bg: #191D1B; --surface: #242A27; --tile: #2E3632; --tile-edge: #151917;
+      --ink: #ECEAE3; --muted: #98A09A; --border: #37403B;
+      --safe: #4E9F8B; --safe-edge: #2C6658; --on-safe: #0D1B17;
+      --miss: #E5A93B; --miss-edge: #A8761B; --on-miss: #241804;
+      --slip: #E0526D; --slip-edge: #9E2940;
+      --active-bg: #202623; --active-edge: #4E9F8B;
+    }
+    .phone[data-theme="dark-b"] {
+      --bg: #131622; --surface: #1D2233; --tile: #272E44; --tile-edge: #101420;
+      --ink: #EDF0FA; --muted: #8B96B5; --border: #323B57;
+      --safe: #2DD4BF; --safe-edge: #148C7E; --on-safe: #072220;
+      --miss: #F5B027; --miss-edge: #B57B0C; --on-miss: #241702;
+      --slip: #F43F5E; --slip-edge: #A91B35;
+      --active-bg: #181D2C; --active-edge: #F5B027;
+    }
+
+    .phone {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .wordmark {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-weight: 800;
+      font-size: 1.6rem;
+      letter-spacing: -0.025em;
+      display: inline-flex;
+      white-space: nowrap;
+    }
+    .wordmark span:nth-child(even) { transform: translateY(-1.5px); }
+    .wordmark span:nth-child(odd)  { transform: translateY(1px); }
+    .wordmark .accent { color: var(--safe); }
+
+    .actions { display: flex; gap: 6px; }
+    .icon-btn {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .state-badge {
+      font-weight: 600;
+      color: var(--safe);
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      background: var(--surface);
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .tile {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      background: var(--tile);
+      border: 1px solid var(--tile-edge);
+      border-bottom-width: 3px;
+      display: grid;
+      place-items: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: transparent;
+    }
+    .tile.safe { background: var(--safe); border-color: var(--safe-edge); color: var(--on-safe); }
+    .tile.miss { background: var(--miss); border-color: var(--miss-edge); color: var(--on-miss); }
+    .tile.slip { background: var(--slip); border-color: var(--slip-edge); color: #fff; }
+    .tile.active { background: var(--active-bg); border-color: var(--active-edge); color: var(--muted); }
+
+    .drawer {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .drawer.open { display: flex; }
+    .pill-group { display: flex; gap: 4px; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.on {
+      background: var(--safe);
+      border-color: var(--safe);
+      color: var(--on-safe);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- OPTION 1 -->
+    <div>
+      <p class="col-label"><strong>Option 1 (2 Themes):</strong> Header toggle flips <code>Light A ↔ Dark B</code></p>
+      <div class="phone" id="opt1" data-theme="light-a">
+        <div class="topbar">
+          <div class="wordmark"><span>t</span><span>i</span><span>p</span><span class="accent">t</span><span>o</span><span>e</span></div>
+          <div class="actions">
+            <button class="icon-btn" id="opt1Toggle" title="Toggle theme">☾</button>
+          </div>
+        </div>
+        <div class="hud">
+          <span>Step 4/12 · Slips: 1</span>
+          <span class="state-badge" id="opt1Label">Light A (Stone)</span>
+        </div>
+        <div class="board" data-board></div>
+      </div>
+    </div>
+
+    <!-- OPTION 2 -->
+    <div>
+      <p class="col-label"><strong>Option 2 (3 Themes):</strong> Header flips <code>Light A ↔ Dark A</code>; <code>?</code> hides <code>Dusk (B)</code></p>
+      <div class="phone" id="opt2" data-theme="light-a">
+        <div class="topbar">
+          <div class="wordmark"><span>t</span><span>i</span><span>p</span><span class="accent">t</span><span>o</span><span>e</span></div>
+          <div class="actions">
+            <button class="icon-btn" id="opt2Toggle" title="Toggle light/dark">☾</button>
+            <button class="icon-btn" id="opt2Menu" title="Help / Theme">?</button>
+          </div>
+        </div>
+        <div class="hud">
+          <span>Step 4/12 · Slips: 1</span>
+          <span class="state-badge" id="opt2Label">Light A (Stone)</span>
+        </div>
+        <div class="board" data-board></div>
+        <div class="drawer" id="opt2Drawer">
+          <span>Dark palette</span>
+          <div class="pill-group">
+            <button class="pill on" id="pillStone">Stone</button>
+            <button class="pill" id="pillDusk">Dusk</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Fill both static boards
+    const cells = [
+      '', 'miss', '', 'active', '',
+      'safe', '', 'slip', 'active', '',
+      '', 'safe', 'safe', 'active', '',
+      '', '', '', 'active', ''
+    ];
+    document.querySelectorAll('[data-board]').forEach(el => {
+      el.innerHTML = cells.map(s => {
+        const icon = s === 'safe' ? '✓' : s === 'miss' ? '×' : s === 'slip' ? '!' : s === 'active' ? '·' : '';
+        return `<div class="tile ${s}">${icon}</div>`;
+      }).join('');
+    });
+
+    // Option 1: Light A <-> Dark B
+    const opt1 = document.getElementById('opt1');
+    const opt1Btn = document.getElementById('opt1Toggle');
+    const opt1Label = document.getElementById('opt1Label');
+    opt1Btn.onclick = () => {
+      const dark = opt1.dataset.theme === 'light-a';
+      opt1.dataset.theme = dark ? 'dark-b' : 'light-a';
+      opt1Btn.textContent = dark ? '☀' : '☾';
+      opt1Label.textContent = dark ? 'Dark B (Dusk)' : 'Light A (Stone)';
+    };
+
+    // Option 2: Light A <-> Dark A (or Dusk if selected in ?)
+    const opt2 = document.getElementById('opt2');
+    const opt2Btn = document.getElementById('opt2Toggle');
+    const opt2Label = document.getElementById('opt2Label');
+    const drawer = document.getElementById('opt2Drawer');
+    const pillStone = document.getElementById('pillStone');
+    const pillDusk = document.getElementById('pillDusk');
+    let isDark2 = false;
+    let darkFlavor = 'dark-a';
+
+    function syncOpt2() {
+      opt2.dataset.theme = isDark2 ? darkFlavor : 'light-a';
+      opt2Btn.textContent = isDark2 ? '☀' : '☾';
+      opt2Label.textContent = !isDark2
+        ? 'Light A (Stone)'
+        : (darkFlavor === 'dark-a' ? 'Dark A (Stone)' : 'Dark B (Dusk)');
+      pillStone.classList.toggle('on', darkFlavor === 'dark-a');
+      pillDusk.classList.toggle('on', darkFlavor === 'dark-b');
+    }
+
+    opt2Btn.onclick = () => { isDark2 = !isDark2; syncOpt2(); };
+    document.getElementById('opt2Menu').onclick = () => drawer.classList.toggle('open');
+    pillStone.onclick = () => { darkFlavor = 'dark-a'; isDark2 = true; syncOpt2(); };
+    pillDusk.onclick = () => { darkFlavor = 'dark-b'; isDark2 = true; syncOpt2(); };
+  </script>
+</body>
+</html>

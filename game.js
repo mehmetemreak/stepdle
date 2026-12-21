@@ -6,6 +6,7 @@
   const STORAGE_STATS_KEY = "stepdle_stats_v3";
   const STORAGE_DAILY_KEY = "stepdle_daily_state_v4";
   const STORAGE_SEEN_HELP_KEY = "stepdle_seen_help_v1";
+  const STORAGE_THEME_KEY = "tiptoe_theme_v1";
 
   const BOARD_PRESETS = {
     daily: { rows: 5, cols: 12, label: "Daily" },
@@ -248,7 +249,10 @@
     newBoardBtn: document.getElementById("newBoardBtn"),
     shareInlineBtn: document.getElementById("shareInlineBtn"),
     helpBtn: document.getElementById("helpBtn"),
+    themeModeBtn: document.getElementById("themeModeBtn"),
     statsBtn: document.getElementById("statsBtn"),
+    desktopPaletteGroup: document.getElementById("desktopPaletteGroup"),
+    sheetPaletteGroup: document.getElementById("sheetPaletteGroup"),
     modeSheet: document.getElementById("modeSheet"),
     sheetPracticeWarn: document.getElementById("sheetPracticeWarn"),
     sheetBoardGroup: document.getElementById("sheetBoardGroup"),
@@ -972,9 +976,9 @@
     const header =
       state.boardMode === "practice"
         ? isChaosActive()
-          ? `STEPDLE Chaos (${state.rows}×${state.cols})`
-          : `STEPDLE Practice (${state.rows}×${state.cols})`
-        : `STEPDLE ${BOARD_PRESETS[state.boardMode].label} #${puzzleNum} (${state.rows}×${state.cols})`;
+          ? `Tiptoe Chaos (${state.rows}×${state.cols})`
+          : `Tiptoe Practice (${state.rows}×${state.cols})`
+        : `Tiptoe ${BOARD_PRESETS[state.boardMode].label} #${puzzleNum} (${state.rows}×${state.cols})`;
 
     let modeLine;
     if (state.ruleMode === "deduction") {
@@ -1290,7 +1294,63 @@
     if (state.peeking) applyPeekFit();
   });
 
+  // --- Theme (Stone / Dusk × Light / Dark) ---
+  let themeState = {
+    palette: document.documentElement.dataset.palette === "dusk" ? "dusk" : "stone",
+    mode: document.documentElement.dataset.mode === "dark" ? "dark" : "light",
+  };
+
+  function applyTheme(save = false) {
+    document.documentElement.dataset.palette = themeState.palette;
+    document.documentElement.dataset.mode = themeState.mode;
+
+    if (el.themeModeBtn) {
+      const isDark = themeState.mode === "dark";
+      el.themeModeBtn.textContent = isDark ? "☀" : "☾";
+      el.themeModeBtn.setAttribute(
+        "aria-label",
+        isDark ? "Switch to light mode" : "Switch to dark mode"
+      );
+    }
+
+    [el.desktopPaletteGroup, el.sheetPaletteGroup].forEach((group) => {
+      if (!group) return;
+      group.querySelectorAll(".palette-pill").forEach((btn) => {
+        const isAct = btn.dataset.palette === themeState.palette;
+        btn.classList.toggle("active", isAct);
+        btn.setAttribute("aria-pressed", String(isAct));
+      });
+    });
+
+    if (save) {
+      try {
+        localStorage.setItem(STORAGE_THEME_KEY, JSON.stringify(themeState));
+      } catch (_) {}
+    }
+  }
+
+  if (el.themeModeBtn) {
+    el.themeModeBtn.addEventListener("click", () => {
+      themeState.mode = themeState.mode === "dark" ? "light" : "dark";
+      applyTheme(true);
+    });
+  }
+
+  [el.desktopPaletteGroup, el.sheetPaletteGroup].forEach((group) => {
+    if (!group) return;
+    group.addEventListener("click", (e) => {
+      const btn = e.target.closest(".palette-pill");
+      if (!btn) return;
+      const nextPalette = btn.dataset.palette;
+      if (nextPalette === "stone" || nextPalette === "dusk") {
+        themeState.palette = nextPalette;
+        applyTheme(true);
+      }
+    });
+  });
+
   // Boot + first-run onboarding
+  applyTheme(false);
   initGame(false);
   try {
     if (!localStorage.getItem(STORAGE_SEEN_HELP_KEY)) {

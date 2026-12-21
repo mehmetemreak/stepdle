@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#F3F1EC" stroke="#CFC8BA" stroke-width="3"/>
+  <!-- Stepping stone 1 (bottom-left) -->
+  <rect x="11" y="38" width="14" height="14" rx="4" fill="#DDD7CB"/>
+  <rect x="11" y="36" width="14" height="13" rx="4" fill="#E7E3DA" stroke="#B5AC98" stroke-width="1.5"/>
+  <!-- Stepping stone 2 (center, safe moss-teal) -->
+  <rect x="25" y="26" width="14" height="14" rx="4" fill="#1B443B"/>
+  <rect x="25" y="24" width="14" height="13" rx="4" fill="#2A6457"/>
+  <path d="M29 30.5l2.2 2.2 4.2-4.4" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stepping stone 3 (top-right, active) -->
+  <rect x="39" y="14" width="14" height="14" rx="4" fill="#2A6457"/>
+  <rect x="39" y="12" width="14" height="13" rx="4" fill="#FAF8F3" stroke="#2A6457" stroke-width="2"/>
+</svg>

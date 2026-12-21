@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiptoe — Brand Identity Directions (Vibe Check)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Serif+Display&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@500;700;800&family=Space+Grotesk:wght@600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #111113;
+      color: #e4e4e7;
+      line-height: 1.5;
+      padding: 40px 20px 80px;
+    }
+
+    .page-header {
+      max-width: 1240px;
+      margin: 0 auto 36px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      border-bottom: 1px solid #27272a;
+      padding-bottom: 20px;
+    }
+
+    .page-header h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #fafafa;
+    }
+
+    .page-header p {
+      font-size: 0.9rem;
+      color: #a1a1aa;
+      margin-top: 4px;
+    }
+
+    .global-controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: #1f1f23;
+      color: #d4d4d8;
+      border: 1px solid #323238;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .ctrl-btn:hover { background: #2c2c32; color: #fff; }
+
+    .grid {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 28px;
+    }
+
+    /* ---------- Card Shell ---------- */
+    .brand-card {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: var(--card-radius, 18px);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .dir-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .dir-tag {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .dir-concept {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .mode-toggle {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ---------- Wordmark Stage ---------- */
+    .wordmark-stage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--inner-radius, 12px);
+      padding: 20px 18px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .wordmark {
+      font-size: 2.15rem;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .font-note {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* ---------- Palette Strip ---------- */
+    .palette {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .swatch {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .swatch-chip {
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+
+    .swatch-role {
+      font-size: 0.67rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .swatch-hex {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.63rem;
+      color: var(--muted);
+    }
+
+    /* ---------- Mini Board + Share Preview ---------- */
+    .preview-row {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .mini-board-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--inner-radius, 12px);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .mini-hud {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .mini-board {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: var(--tile-gap, 5px);
+    }
+
+    .tile {
+      aspect-ratio: 1;
+      border-radius: var(--tile-radius, 7px);
+      background: var(--tile-idle);
+      border: var(--tile-border, 1px solid var(--border));
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: transparent;
+      box-shadow: var(--tile-shadow, none);
+    }
+
+    .tile.safe {
+      background: var(--safe);
+      border-color: var(--safe);
+      color: var(--on-accent, #fff);
+    }
+
+    .tile.miss {
+      background: var(--miss);
+      border-color: var(--miss);
+      color: var(--on-miss, #fff);
+    }
+
+    .tile.slip {
+      background: var(--slip);
+      border-color: var(--slip);
+      color: #fff;
+    }
+
+    .tile.active {
+      background: var(--tile-active, var(--bg));
+      border: var(--active-border, 2px solid var(--safe));
+      color: var(--muted);
+      font-size: 0.62rem;
+    }
+
+    .mini-legend {
+      display: flex;
+      gap: 8px;
+      font-size: 0.63rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .mini-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* ---------- Share Card ---------- */
+    .share-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--inner-radius, 12px);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+    }
+
+    .share-label {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .share-body {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      color: var(--ink);
+      line-height: 1.55;
+      white-space: pre-line;
+    }
+
+    .share-url {
+      color: var(--muted);
+      font-size: 0.66rem;
+    }
+
+    /* ============================================================
+       DIRECTION 1: MOSS & SLATE (Japanese Stepping-Stone Garden)
+       ============================================================ */
+    .d1[data-mode="light"] {
+      --bg: #F3F1EC;
+      --surface: #E7E3DA;
+      --tile-idle: #DDD7CB;
+      --tile-active: #F9F7F2;
+      --ink: #222623;
+      --muted: #626963;
+      --border: #CFC8BA;
+      --safe: #3A6B5C;
+      --miss: #C78A47;
+      --slip: #B84A39;
+      --on-accent: #F7F6F2;
+      --on-miss: #FFFDF9;
+      --card-radius: 20px;
+      --inner-radius: 14px;
+      --tile-radius: 9px;
+      --tile-shadow: inset 0 -2px 0 rgba(34, 38, 35, 0.14);
+    }
+    .d1[data-mode="dark"] {
+      --bg: #1A1D1B;
+      --surface: #242926;
+      --tile-idle: #2D332F;
+      --tile-active: #1F2421;
+      --ink: #ECEAE3;
+      --muted: #98A09A;
+      --border: #363D38;
+      --safe: #569882;
+      --miss: #D49B59;
+      --slip: #D66250;
+      --on-accent: #101A16;
+      --on-miss: #1D150A;
+      --card-radius: 20px;
+      --inner-radius: 14px;
+      --tile-radius: 9px;
+      --tile-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+    }
+    .d1 .wordmark {
+      font-family: 'Fraunces', Georgia, serif;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .d1 .wordmark .pebble {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--safe);
+      margin-left: 3px;
+      vertical-align: baseline;
+    }
+
+    /* ============================================================
+       DIRECTION 2: CHALK & TARMAC (Recess Hopscotch)
+       ============================================================ */
+    .d2[data-mode="dark"] {
+      --bg: #22242A;
+      --surface: #2E313A;
+      --tile-idle: #3A3E4A;
+      --tile-active: #272A32;
+      --ink: #F8F7F4;
+      --muted: #A9AEBD;
+      --border: #464B59;
+      --safe: #4ECDC4;
+      --miss: #FFD166;
+      --slip: #FF6B6B;
+      --on-accent: #112A28;
+      --on-miss: #312505;
+      --card-radius: 24px;
+      --inner-radius: 16px;
+      --tile-radius: 11px;
+      --active-border: 2px dashed var(--safe);
+    }
+    .d2[data-mode="light"] {
+      --bg: #FAF7F0;
+      --surface: #EEEAE0;
+      --tile-idle: #E2DDD0;
+      --tile-active: #FFFFFF;
+      --ink: #22242A;
+      --muted: #666A75;
+      --border: #D2CCB9;
+      --safe: #1F9D97;
+      --miss: #D99B16;
+      --slip: #E04F4F;
+      --on-accent: #FFFFFF;
+      --on-miss: #FFFFFF;
+      --card-radius: 24px;
+      --inner-radius: 16px;
+      --tile-radius: 11px;
+      --active-border: 2px dashed var(--safe);
+    }
+    .d2 .wordmark {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: inline-flex;
+      align-items: baseline;
+    }
+    .d2 .wordmark span:nth-child(even) {
+      transform: translateY(-2px);
+      display: inline-block;
+    }
+    .d2 .wordmark span:nth-child(odd) {
+      transform: translateY(1px);
+      display: inline-block;
+    }
+    .d2 .wordmark .accent-char { color: var(--safe); }
+
+    /* ============================================================
+       DIRECTION 3: EDITORIAL NEWSPRINT (Sunday Puzzle Desk)
+       ============================================================ */
+    .d3[data-mode="light"] {
+      --bg: #FAF6EE;
+      --surface: #F1EBD9;
+      --tile-idle: #E8E0CB;
+      --tile-active: #FAF6EE;
+      --ink: #1B1A17;
+      --muted: #6A6558;
+      --border: #C9BFA7;
+      --safe: #1B5E63;
+      --miss: #C47626;
+      --slip: #A62639;
+      --on-accent: #FAF6EE;
+      --on-miss: #FAF6EE;
+      --card-radius: 4px;
+      --inner-radius: 2px;
+      --tile-radius: 2px;
+      --tile-gap: 4px;
+      --tile-border: 1.5px solid var(--border);
+      --active-border: 1.5px solid var(--ink);
+    }
+    .d3[data-mode="dark"] {
+      --bg: #171614;
+      --surface: #22201C;
+      --tile-idle: #2D2A25;
+      --tile-active: #171614;
+      --ink: #F3EDE0;
+      --muted: #9E9686;
+      --border: #423D34;
+      --safe: #3E9296;
+      --miss: #DE9545;
+      --slip: #D64559;
+      --on-accent: #101616;
+      --on-miss: #1B1308;
+      --card-radius: 4px;
+      --inner-radius: 2px;
+      --tile-radius: 2px;
+      --tile-gap: 4px;
+      --tile-border: 1.5px solid var(--border);
+      --active-border: 1.5px solid var(--ink);
+    }
+    .d3 .wordmark {
+      font-family: 'Newsreader', Georgia, serif;
+      font-weight: 600;
+      font-style: italic;
+      letter-spacing: -0.02em;
+      font-size: 2.35rem;
+    }
+
+    /* ============================================================
+       DIRECTION 4: PHOSPHOR & BRASS (Midnight Instrument)
+       ============================================================ */
+    .d4[data-mode="dark"] {
+      --bg: #12141D;
+      --surface: #1B1F2E;
+      --tile-idle: #252B3F;
+      --tile-active: #171B29;
+      --ink: #E8ECF8;
+      --muted: #8490B0;
+      --border: #313954;
+      --safe: #2DD4BF;
+      --miss: #F59E0B;
+      --slip: #FB7185;
+      --on-accent: #092422;
+      --on-miss: #291802;
+      --card-radius: 14px;
+      --inner-radius: 10px;
+      --tile-radius: 6px;
+      --tile-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.45);
+      --active-border: 2px solid var(--miss);
+    }
+    .d4[data-mode="light"] {
+      --bg: #EEF1F7;
+      --surface: #E1E6F0;
+      --tile-idle: #D3DAE8;
+      --tile-active: #F7F9FC;
+      --ink: #171C2B;
+      --muted: #5A647E;
+      --border: #C1CAE0;
+      --safe: #0F766E;
+      --miss: #B45309;
+      --slip: #BE123C;
+      --on-accent: #FFFFFF;
+      --on-miss: #FFFFFF;
+      --card-radius: 14px;
+      --inner-radius: 10px;
+      --tile-radius: 6px;
+      --tile-shadow: inset 0 -2px 0 rgba(23, 28, 43, 0.16);
+      --active-border: 2px solid var(--miss);
+    }
+    .d4 .wordmark {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-size: 1.7rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .d4 .wordmark .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      background: var(--safe);
+      box-shadow: 0 0 10px var(--safe);
+    }
+
+    /* ============================================================
+       DIRECTION 5: PORCELAIN & COBALT (Architectural Ceramic)
+       ============================================================ */
+    .d5[data-mode="light"] {
+      --bg: #F7F9FC;
+      --surface: #E9EFF7;
+      --tile-idle: #DCE4F0;
+      --tile-active: #FFFFFF;
+      --ink: #0F172A;
+      --muted: #586780;
+      --border: #CBD5E4;
+      --safe: #1D4ED8;
+      --miss: #D97706;
+      --slip: #DC2626;
+      --on-accent: #FFFFFF;
+      --on-miss: #FFFFFF;
+      --card-radius: 16px;
+      --inner-radius: 10px;
+      --tile-radius: 6px;
+      --tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      --active-border: 2px solid var(--safe);
+    }
+    .d5[data-mode="dark"] {
+      --bg: #0F172A;
+      --surface: #1A253C;
+      --tile-idle: #24324F;
+      --tile-active: #141E33;
+      --ink: #F1F5F9;
+      --muted: #94A3B8;
+      --border: #334466;
+      --safe: #3B82F6;
+      --miss: #F59E0B;
+      --slip: #EF4444;
+      --on-accent: #FFFFFF;
+      --on-miss: #1E1302;
+      --card-radius: 16px;
+      --inner-radius: 10px;
+      --tile-radius: 6px;
+      --tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --active-border: 2px solid var(--safe);
+    }
+    .d5 .wordmark {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-size: 2.05rem;
+    }
+
+    /* ============================================================
+       DIRECTION 6: VELVET & MARIGOLD (Warm Dusk Cozy)
+       ============================================================ */
+    .d6[data-mode="dark"] {
+      --bg: #1D1624;
+      --surface: #2B2135;
+      --tile-idle: #392C46;
+      --tile-active: #241B2D;
+      --ink: #FBF4EE;
+      --muted: #B6A4C2;
+      --border: #4B3B5B;
+      --safe: #43AA8B;
+      --miss: #F4A261;
+      --slip: #E76F51;
+      --on-accent: #0E261F;
+      --on-miss: #2D1805;
+      --card-radius: 22px;
+      --inner-radius: 14px;
+      --tile-radius: 12px;
+      --tile-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      --active-border: 2px solid var(--miss);
+    }
+    .d6[data-mode="light"] {
+      --bg: #FDF6F0;
+      --surface: #F3E5D8;
+      --tile-idle: #E8D5C5;
+      --tile-active: #FFFDFB;
+      --ink: #2A1E33;
+      --muted: #766180;
+      --border: #DCC3B0;
+      --safe: #2B8A6E;
+      --miss: #D97724;
+      --slip: #C94A32;
+      --on-accent: #FFFFFF;
+      --on-miss: #FFFFFF;
+      --card-radius: 22px;
+      --inner-radius: 14px;
+      --tile-radius: 12px;
+      --tile-shadow: 0 2px 5px rgba(42, 30, 51, 0.08);
+      --active-border: 2px solid var(--miss);
+    }
+    .d6 .wordmark {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-size: 2.15rem;
+    }
+    .d6 .wordmark .dot-accent { color: var(--miss); }
+
+    /* ---------- Footer Recommendation ---------- */
+    .rec-bar {
+      max-width: 1240px;
+      margin: 36px auto 0;
+      background: #18181b;
+      border: 1px solid #2e2e36;
+      border-radius: 14px;
+      padding: 18px 22px;
+      font-size: 0.92rem;
+      color: #e4e4e7;
+    }
+    .rec-bar strong { color: #fafafa; }
+
+    @media (max-width: 520px) {
+      .grid { grid-template-columns: 1fr; }
+      .preview-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <h1>Tiptoe — Brand Identity Directions</h1>
+      <p>Six distinct visual worlds for a daily memory-path puzzle. Toggle Light / Dark on any card.</p>
+    </div>
+    <div class="global-controls">
+      <button class="ctrl-btn" onclick="setAll('light')">All Light</button>
+      <button class="ctrl-btn" onclick="setAll('dark')">All Dark</button>
+      <button class="ctrl-btn" onclick="resetDefaults()">Native Defaults</button>
+    </div>
+  </header>
+
+  <main class="grid" id="showcaseGrid"></main>
+
+  <footer class="rec-bar">
+    <strong>Recommendation:</strong> Go with <strong>#1 Moss &amp; Slate</strong> — it turns the stepping-stone mechanic into a calm, tactile daily ritual that feels completely distinct from Wordle, GitHub Dark, and TIPTOE furniture, while staying legible in both light and dark modes.
+  </footer>
+
+  <script>
+    const DIRECTIONS = [
+      {
+        id: 'd1',
+        num: '01 · Moss & Slate',
+        concept: 'Quiet stone courtyard after rain — tactile stepping stones, calm focus.',
+        defaultMode: 'light',
+        wordmarkHTML: 'Tiptoe<span class="pebble"></span>',
+        fontNote: 'Fraunces 700 · soft optical serif',
+        palettes: {
+          light: [
+            ['bg', '#F3F1EC'],
+            ['surface', '#E7E3DA'],
+            ['safe', '#3A6B5C'],
+            ['miss', '#C78A47'],
+            ['slip', '#B84A39'],
+          ],
+          dark: [
+            ['bg', '#1A1D1B'],
+            ['surface', '#242926'],
+            ['safe', '#569882'],
+            ['miss', '#D49B59'],
+            ['slip', '#D66250'],
+          ]
+        }
+      },
+      {
+        id: 'd2',
+        num: '02 · Chalk & Tarmac',
+        concept: 'Playful recess hopscotch — upbeat chalk on warm asphalt, zero intimidation.',
+        defaultMode: 'dark',
+        wordmarkHTML: '<span>t</span><span>i</span><span>p</span><span class="accent-char">t</span><span>o</span><span>e</span>',
+        fontNote: 'Bricolage Grotesque 800 · bounced baseline',
+        palettes: {
+          dark: [
+            ['bg', '#22242A'],
+            ['surface', '#2E313A'],
+            ['safe', '#4ECDC4'],
+            ['miss', '#FFD166'],
+            ['slip', '#FF6B6B'],
+          ],
+          light: [
+            ['bg', '#FAF7F0'],
+            ['surface', '#EEEAE0'],
+            ['safe', '#1F9D97'],
+            ['miss', '#D99B16'],
+            ['slip', '#E04F4F'],
+          ]
+        }
+      },
+      {
+        id: 'd3',
+        num: '03 · Editorial Newsprint',
+        concept: 'Sunday puzzle desk — crisp ink on archival cream, literary and timeless.',
+        defaultMode: 'light',
+        wordmarkHTML: 'Tiptoe',
+        fontNote: 'Newsreader 600 Italic · editorial serif',
+        palettes: {
+          light: [
+            ['bg', '#FAF6EE'],
+            ['surface', '#F1EBD9'],
+            ['safe', '#1B5E63'],
+            ['miss', '#C47626'],
+            ['slip', '#A62639'],
+          ],
+          dark: [
+            ['bg', '#171614'],
+            ['surface', '#22201C'],
+            ['safe', '#3E9296'],
+            ['miss', '#DE9545'],
+            ['slip', '#D64559'],
+          ]
+        }
+      },
+      {
+        id: 'd4',
+        num: '04 · Phosphor & Brass',
+        concept: 'Midnight observatory instrument — keycap depth and quiet late-night focus.',
+        defaultMode: 'dark',
+        wordmarkHTML: '<span class="led"></span>TIPTOE',
+        fontNote: 'Space Grotesk 700 · tracked caps',
+        palettes: {
+          dark: [
+            ['bg', '#12141D'],
+            ['surface', '#1B1F2E'],
+            ['safe', '#2DD4BF'],
+            ['miss', '#F59E0B'],
+            ['slip', '#FB7185'],
+          ],
+          light: [
+            ['bg', '#EEF1F7'],
+            ['surface', '#E1E6F0'],
+            ['safe', '#0F766E'],
+            ['miss', '#B45309'],
+            ['slip', '#BE123C'],
+          ]
+        }
+      },
+      {
+        id: 'd5',
+        num: '05 · Porcelain & Cobalt',
+        concept: 'Architectural ceramic tilework — crisp cobalt glaze, unmistakable in screenshots.',
+        defaultMode: 'light',
+        wordmarkHTML: 'Tiptoe',
+        fontNote: 'Syne 800 · sculptural geometric',
+        palettes: {
+          light: [
+            ['bg', '#F7F9FC'],
+            ['surface', '#E9EFF7'],
+            ['safe', '#1D4ED8'],
+            ['miss', '#D97706'],
+            ['slip', '#DC2626'],
+          ],
+          dark: [
+            ['bg', '#0F172A'],
+            ['surface', '#1A253C'],
+            ['safe', '#3B82F6'],
+            ['miss', '#F59E0B'],
+            ['slip', '#EF4444'],
+          ]
+        }
+      },
+      {
+        id: 'd6',
+        num: '06 · Velvet & Marigold',
+        concept: 'Warm plum dusk and amber glow — cozy, inviting, impossible to mistake for a spreadsheet.',
+        defaultMode: 'dark',
+        wordmarkHTML: 'tiptoe<span class="dot-accent">.</span>',
+        fontNote: 'Plus Jakarta Sans 800 · soft lowercase',
+        palettes: {
+          dark: [
+            ['bg', '#1D1624'],
+            ['surface', '#2B2135'],
+            ['safe', '#43AA8B'],
+            ['miss', '#F4A261'],
+            ['slip', '#E76F51'],
+          ],
+          light: [
+            ['bg', '#FDF6F0'],
+            ['surface', '#F3E5D8'],
+            ['safe', '#2B8A6E'],
+            ['miss', '#D97724'],
+            ['slip', '#C94A32'],
+          ]
+        }
+      }
+    ];
+
+    // 4 rows x 5 steps mini-board showing safe path, 1 discovery miss, 1 memory slip, and Step 4 active
+    const BOARD_CELLS = [
+      ['',     'miss', '',     'active', ''],
+      ['safe', '',     'slip', 'active', ''],
+      ['',     'safe', 'safe', 'active', ''],
+      ['',     '',     '',     'active', ''],
+    ];
+
+    function renderBoardHTML() {
+      return BOARD_CELLS.flat().map(state => {
+        const icon = state === 'safe' ? '✓' : state === 'miss' ? '×' : state === 'slip' ? '!' : state === 'active' ? '·' : '';
+        return `<div class="tile ${state}">${icon}</div>`;
+      }).join('');
+    }
+
+    function renderSwatchesHTML(palette) {
+      return palette.map(([role, hex]) => `
+        <div class="swatch">
+          <div class="swatch-chip" style="background:${hex}"></div>
+          <span class="swatch-role">${role}</span>
+          <span class="swatch-hex">${hex}</span>
+        </div>
+      `).join('');
+    }
+
+    const grid = document.getElementById('showcaseGrid');
+
+    DIRECTIONS.forEach(dir => {
+      const card = document.createElement('section');
+      card.className = `brand-card ${dir.id}`;
+      card.dataset.mode = dir.defaultMode;
+      card.dataset.defaultMode = dir.defaultMode;
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="dir-meta">
+            <span class="dir-tag">${dir.num}</span>
+            <p class="dir-concept">${dir.concept}</p>
+          </div>
+          <button class="mode-toggle" type="button"></button>
+        </div>
+
+        <div class="wordmark-stage">
+          <div class="wordmark">${dir.wordmarkHTML}</div>
+          <span class="font-note">${dir.fontNote}</span>
+        </div>
+
+        <div class="palette"></div>
+
+        <div class="preview-row">
+          <div class="mini-board-wrap">
+            <div class="mini-hud">
+              <span>Step 4/12</span>
+              <span>Slips: 1</span>
+            </div>
+            <div class="mini-board">${renderBoardHTML()}</div>
+            <div class="mini-legend">
+              <span><i class="dot" style="background:var(--safe)"></i>Safe</span>
+              <span><i class="dot" style="background:var(--miss)"></i>Miss</span>
+              <span><i class="dot" style="background:var(--slip)"></i>Slip</span>
+            </div>
+          </div>
+
+          <div class="share-card">
+            <span class="share-label">Share Card</span>
+            <div class="share-body">Tiptoe #14 · 0 slips
+Daily · Classic
+🟩🟨🟩🟩🟧🟩
+🟩🟩🟨🟩🟩🟩
+<span class="share-url">playtiptoe.com</span></div>
+          </div>
+        </div>
+      `;
+
+      const toggleBtn = card.querySelector('.mode-toggle');
+      const paletteEl = card.querySelector('.palette');
+
+      function syncCard() {
+        const mode = card.dataset.mode;
+        toggleBtn.textContent = mode === 'light' ? '☀ Light → Dark' : '☾ Dark → Light';
+        paletteEl.innerHTML = renderSwatchesHTML(dir.palettes[mode]);
+      }
+
+      toggleBtn.addEventListener('click', () => {
+        card.dataset.mode = card.dataset.mode === 'light' ? 'dark' : 'light';
+        syncCard();
+      });
+
+      card._sync = syncCard;
+      syncCard();
+      grid.appendChild(card);
+    });
+
+    function setAll(mode) {
+      document.querySelectorAll('.brand-card').forEach(card => {
+        card.dataset.mode = mode;
+        card._sync();
+      });
+    }
+
+    function resetDefaults() {
+      document.querySelectorAll('.brand-card').forEach(card => {
+        card.dataset.mode = card.dataset.defaultMode;
+        card._sync();
+      });
+    }
+  </script>
+</body>
+</html>
