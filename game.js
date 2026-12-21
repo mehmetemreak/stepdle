@@ -15,9 +15,18 @@
 
   const RULE_LABELS = {
     classic: "Classic",
-    flash: "Flash Peek",
+    flash: "Peek",
     deduction: "Deduction",
   };
+
+  const DAILY_MODE_KEYS = [
+    "daily:classic",
+    "daily:flash",
+    "daily:deduction",
+    "survivor:classic",
+    "survivor:flash",
+    "survivor:deduction",
+  ];
 
   const RULE_DESCRIPTIONS = {
     classic: "Wrong tile hides the board and resets you to Step 1.",
@@ -213,6 +222,8 @@
     colLabels: document.getElementById("colLabels"),
     maxKeyHint: document.getElementById("maxKeyHint"),
     helpMaxKey: document.getElementById("helpMaxKey"),
+    enterPracticeBtn: document.getElementById("enterPracticeBtn"),
+    exitPracticeBtn: document.getElementById("exitPracticeBtn"),
     practiceSizeSelect: document.getElementById("practiceSizeSelect"),
     newBoardBtn: document.getElementById("newBoardBtn"),
     shareInlineBtn: document.getElementById("shareInlineBtn"),
@@ -221,6 +232,7 @@
     modeSheet: document.getElementById("modeSheet"),
     sheetPracticeWarn: document.getElementById("sheetPracticeWarn"),
     sheetBoardGroup: document.getElementById("sheetBoardGroup"),
+    sheetEnterPracticeBtn: document.getElementById("sheetEnterPracticeBtn"),
     sheetPracticeControls: document.getElementById("sheetPracticeControls"),
     sheetPracticeSize: document.getElementById("sheetPracticeSize"),
     sheetNewBoardBtn: document.getElementById("sheetNewBoardBtn"),
@@ -233,6 +245,7 @@
     statsModal: document.getElementById("statsModal"),
     winBanner: document.getElementById("winBanner"),
     winSummary: document.getElementById("winSummary"),
+    winTodayProgress: document.getElementById("winTodayProgress"),
     statPlayed: document.getElementById("statPlayed"),
     statStreak: document.getElementById("statStreak"),
     statMaxStreak: document.getElementById("statMaxStreak"),
@@ -397,8 +410,16 @@
     });
   }
 
+  function getDailyClearedCount() {
+    const cache = loadDailyCache();
+    return DAILY_MODE_KEYS.reduce((acc, key) => acc + (cache[key] && cache[key].completed ? 1 : 0), 0);
+  }
+
   function syncModeButtons() {
+    const isPractice = state.boardMode === "practice";
+
     [el.boardModeGroup, el.sheetBoardGroup].forEach((group) => {
+      group.classList.toggle("is-dimmed", isPractice);
       group.querySelectorAll(".seg-btn").forEach((b) => {
         const isAct = b.dataset.board === state.boardMode;
         b.classList.toggle("active", isAct);
@@ -480,6 +501,8 @@
     }
 
     const isPractice = state.boardMode === "practice";
+    el.enterPracticeBtn.classList.toggle("hidden", isPractice);
+    el.exitPracticeBtn.classList.toggle("hidden", !isPractice);
     el.practiceSizeSelect.classList.toggle("hidden", !isPractice);
     el.newBoardBtn.classList.toggle("hidden", !isPractice);
     el.maxKeyHint.textContent = String(rows);
@@ -887,7 +910,14 @@
       gridLines.push(squares.slice(i, i + chunkSize).join(""));
     }
 
-    return `${header}\n${modeLine}\n\n${gridLines.join("\n")}`;
+    let text = `${header}\n${modeLine}\n\n${gridLines.join("\n")}`;
+    if (isSeededDaily()) {
+      const cleared = getDailyClearedCount();
+      if (cleared >= 2) {
+        text += `\n\nToday: ${cleared}/6 cleared`;
+      }
+    }
+    return text;
   }
 
   // --- Accessible Modals & Bottom Sheet ---
@@ -951,6 +981,7 @@
     const isDeduction = state.ruleMode === "deduction";
 
     el.sheetPracticeWarn.classList.toggle("hidden", !hasPracticeProgress);
+    el.sheetEnterPracticeBtn.classList.toggle("hidden", isPractice);
     el.sheetPracticeControls.classList.toggle("hidden", !isPractice);
     el.sheetPracticeSize.value = el.practiceSizeSelect.value;
     el.sheetBest.textContent = `${state.bestCol} / ${state.cols}`;
@@ -988,6 +1019,12 @@
       } else {
         const slipText = state.slips === 0 ? "0 memory slips 🧠" : `${state.slips} memory slip${state.slips === 1 ? "" : "s"}`;
         el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${slipText} · ${formatTime(state.elapsedSec)}`;
+      }
+      if (isSeededDaily()) {
+        el.winTodayProgress.textContent = `Today: ${getDailyClearedCount()}/6 cleared`;
+        el.winTodayProgress.classList.remove("hidden");
+      } else {
+        el.winTodayProgress.classList.add("hidden");
       }
       el.shareSection.classList.remove("hidden");
       el.sharePreview.textContent = buildShareText();
@@ -1052,6 +1089,10 @@
     closeModal(el.modeSheet);
     if (state.boardMode === "practice") initGame(true);
   });
+
+  el.enterPracticeBtn.addEventListener("click", () => switchBoardMode("practice", false));
+  el.exitPracticeBtn.addEventListener("click", () => switchBoardMode("daily", false));
+  el.sheetEnterPracticeBtn.addEventListener("click", () => switchBoardMode("practice", true));
 
   el.newBoardBtn.addEventListener("click", () => initGame(true));
 

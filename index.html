@@ -35,12 +35,11 @@
       <div class="segmented" id="boardModeGroup" role="group" aria-label="Board mode">
         <button type="button" class="seg-btn active" data-board="daily" aria-pressed="true">Daily <span>5×12</span></button>
         <button type="button" class="seg-btn" data-board="survivor" aria-pressed="false">Survivor <span>6×20</span></button>
-        <button type="button" class="seg-btn" data-board="practice" aria-pressed="false">Practice</button>
       </div>
 
       <div class="segmented" id="ruleModeGroup" role="group" aria-label="Rule variant">
         <button type="button" class="seg-btn active" data-rule="classic" aria-pressed="true">Classic</button>
-        <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false">Flash Peek</button>
+        <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false">Peek</button>
         <button type="button" class="seg-btn" data-rule="deduction" aria-pressed="false">Deduction</button>
       </div>
     </section>
@@ -94,12 +93,14 @@
         <span class="hint-text">Keys <kbd>1</kbd>–<kbd id="maxKeyHint">5</kbd> pick a tile in the active step</span>
       </div>
       <div class="footer-actions">
-        <select id="practiceSizeSelect" class="size-select hidden" aria-label="Practice board size">
+        <button type="button" id="enterPracticeBtn" class="btn secondary desktop-only">Practice</button>
+        <button type="button" id="exitPracticeBtn" class="btn secondary desktop-only hidden">&larr; Daily</button>
+        <select id="practiceSizeSelect" class="size-select desktop-only hidden" aria-label="Practice board size">
           <option value="5x12">5×12 (Standard)</option>
           <option value="6x20">6×20 (Survivor)</option>
           <option value="4x8">4×8 (Quick)</option>
         </select>
-        <button type="button" id="newBoardBtn" class="btn secondary hidden">New Board</button>
+        <button type="button" id="newBoardBtn" class="btn secondary desktop-only hidden">New Board</button>
         <button type="button" id="shareInlineBtn" class="btn primary hidden">Share Result</button>
       </div>
     </footer>
@@ -118,23 +119,10 @@
         </div>
 
         <div class="sheet-section">
-          <div class="sheet-label">Board</div>
+          <div class="sheet-label">Daily Puzzles</div>
           <div class="segmented sheet-seg" id="sheetBoardGroup" role="group" aria-label="Board mode">
             <button type="button" class="seg-btn active" data-board="daily" aria-pressed="true">Daily <span>5×12</span></button>
             <button type="button" class="seg-btn" data-board="survivor" aria-pressed="false">Survivor <span>6×20</span></button>
-            <button type="button" class="seg-btn" data-board="practice" aria-pressed="false">Practice</button>
-          </div>
-        </div>
-
-        <div id="sheetPracticeControls" class="sheet-section hidden">
-          <div class="sheet-label">Practice Size</div>
-          <div class="sheet-practice-row">
-            <select id="sheetPracticeSize" class="size-select" aria-label="Practice board size">
-              <option value="5x12">5×12 (Standard)</option>
-              <option value="6x20">6×20 (Survivor)</option>
-              <option value="4x8">4×8 (Quick)</option>
-            </select>
-            <button type="button" id="sheetNewBoardBtn" class="btn secondary">New Board</button>
           </div>
         </div>
 
@@ -142,7 +130,7 @@
           <div class="sheet-label">Rules</div>
           <div class="segmented sheet-seg" id="sheetRuleGroup" role="group" aria-label="Rule variant">
             <button type="button" class="seg-btn active" data-rule="classic" aria-pressed="true">Classic</button>
-            <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false">Flash Peek</button>
+            <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false">Peek</button>
             <button type="button" class="seg-btn" data-rule="deduction" aria-pressed="false">Deduction</button>
           </div>
           <p id="sheetRuleDesc" class="sheet-rule-desc">Wrong tile hides the board and resets you to Step 1.</p>
@@ -156,6 +144,19 @@
           <div class="stat-box" id="sheetRunsBox">
             <div class="stat-num" id="sheetRuns">1</div>
             <div class="stat-lbl">Runs</div>
+          </div>
+        </div>
+
+        <div class="sheet-section sheet-divider">
+          <div class="sheet-label">Practice</div>
+          <button type="button" id="sheetEnterPracticeBtn" class="btn secondary full">Practice Mode</button>
+          <div id="sheetPracticeControls" class="sheet-practice-row hidden">
+            <select id="sheetPracticeSize" class="size-select" aria-label="Practice board size">
+              <option value="5x12">5×12 (Standard)</option>
+              <option value="6x20">6×20 (Survivor)</option>
+              <option value="4x8">4×8 (Quick)</option>
+            </select>
+            <button type="button" id="sheetNewBoardBtn" class="btn secondary">New Board</button>
           </div>
         </div>
       </div>
@@ -173,7 +174,7 @@
         <p>Cross the grid from <strong>Step 1</strong> to the finish. Every step hides <strong>one safe green tile</strong>, always within <strong>±1 tile</strong> of the previous safe tile.</p>
         <ul class="rules-list">
           <li><strong>Classic:</strong> Pick the safe tile to advance. Hit a wrong tile and the board hides—sending you back to Step 1 to replay from memory.</li>
-          <li><strong>Flash Peek:</strong> Get a one-time preview of the safe path at the start, then play by Classic reset rules.</li>
+          <li><strong>Peek:</strong> Get a one-time preview of the safe path at the start, then play by Classic reset rules.</li>
           <li><strong>Deduction:</strong> Wrong tiles stay marked red and you remain on the same step—no memory reset.</li>
         </ul>
         <p class="small-note" style="margin-bottom: 10px;"><strong>Slips</strong> count memory errors—missing a step you already solved or repeating a tile you already saw was wrong.</p>
@@ -199,6 +200,7 @@
         <div id="winBanner" class="win-banner hidden">
           <div class="win-title">Path Cleared!</div>
           <div id="winSummary" class="win-sub"></div>
+          <div id="winTodayProgress" class="win-today hidden"></div>
         </div>
 
         <div class="stats-grid">
