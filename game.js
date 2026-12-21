@@ -242,9 +242,9 @@
     maxKeyHint: document.getElementById("maxKeyHint"),
     helpMaxKey: document.getElementById("helpMaxKey"),
     enterPracticeBtn: document.getElementById("enterPracticeBtn"),
+    enterChaosBtn: document.getElementById("enterChaosBtn"),
     exitPracticeBtn: document.getElementById("exitPracticeBtn"),
     practiceSizeSelect: document.getElementById("practiceSizeSelect"),
-    chaosToggleBtn: document.getElementById("chaosToggleBtn"),
     newBoardBtn: document.getElementById("newBoardBtn"),
     shareInlineBtn: document.getElementById("shareInlineBtn"),
     helpBtn: document.getElementById("helpBtn"),
@@ -252,10 +252,11 @@
     modeSheet: document.getElementById("modeSheet"),
     sheetPracticeWarn: document.getElementById("sheetPracticeWarn"),
     sheetBoardGroup: document.getElementById("sheetBoardGroup"),
+    sheetFreePlayBtns: document.getElementById("sheetFreePlayBtns"),
     sheetEnterPracticeBtn: document.getElementById("sheetEnterPracticeBtn"),
+    sheetEnterChaosBtn: document.getElementById("sheetEnterChaosBtn"),
     sheetPracticeControls: document.getElementById("sheetPracticeControls"),
     sheetPracticeSize: document.getElementById("sheetPracticeSize"),
-    sheetChaosToggleBtn: document.getElementById("sheetChaosToggleBtn"),
     sheetNewBoardBtn: document.getElementById("sheetNewBoardBtn"),
     sheetRuleGroup: document.getElementById("sheetRuleGroup"),
     sheetRuleDesc: document.getElementById("sheetRuleDesc"),
@@ -463,26 +464,15 @@
       });
     });
 
-    const chipRule = isChaosActive() ? "Chaos" : RULE_LABELS[state.ruleMode];
-    el.mobileChipText.textContent = `${BOARD_PRESETS[state.boardMode].label} · ${chipRule}`;
+    if (isChaosActive()) {
+      el.mobileChipText.textContent = "Chaos · Peek";
+    } else {
+      el.mobileChipText.textContent = `${BOARD_PRESETS[state.boardMode].label} · ${RULE_LABELS[state.ruleMode]}`;
+    }
     el.ruleDesc.textContent = isChaosActive()
       ? "See the whole path once, then replay from memory. Any tile can be next."
       : RULE_DESCRIPTIONS[state.ruleMode];
     el.sheetRuleDesc.textContent = el.ruleDesc.textContent;
-
-    const showChaos = isPractice && state.ruleMode === "flash";
-    const chaosOn = isChaosActive();
-    el.chaosToggleBtn.classList.toggle("hidden", !showChaos);
-    el.chaosToggleBtn.classList.toggle("is-on", chaosOn);
-    el.chaosToggleBtn.setAttribute("aria-pressed", String(chaosOn));
-    el.chaosToggleBtn.textContent = chaosOn ? "Chaos: On" : "Chaos";
-
-    el.sheetChaosToggleBtn.classList.toggle("hidden", !showChaos);
-    el.sheetChaosToggleBtn.classList.toggle("is-on", chaosOn);
-    el.sheetChaosToggleBtn.setAttribute("aria-pressed", String(chaosOn));
-    el.sheetChaosToggleBtn.textContent = chaosOn
-      ? "Chaos: On (any tile next)"
-      : "Chaos: Off (any tile next)";
   }
 
   // --- Board Initialization ---
@@ -547,12 +537,14 @@
       }
       resetRunCounters(cols);
       el.puzzleBadge.textContent = isChaosActive()
-        ? `Practice ${rows}×${cols} · Chaos`
+        ? `Chaos ${rows}×${cols}`
         : `Practice ${rows}×${cols}`;
     }
 
     const isPractice = state.boardMode === "practice";
-    el.enterPracticeBtn.classList.toggle("hidden", isPractice);
+    const isChaos = isChaosActive();
+    el.enterPracticeBtn.classList.toggle("hidden", isPractice && !isChaos);
+    el.enterChaosBtn.classList.toggle("hidden", isChaos);
     el.exitPracticeBtn.classList.toggle("hidden", !isPractice);
     el.practiceSizeSelect.classList.toggle("hidden", !isPractice);
     el.newBoardBtn.classList.toggle("hidden", !isPractice);
@@ -982,7 +974,9 @@
     const puzzleNum = getPuzzleNumber();
     const header =
       state.boardMode === "practice"
-        ? `STEPDLE Practice (${state.rows}×${state.cols}${isChaosActive() ? " · Chaos" : ""})`
+        ? isChaosActive()
+          ? `STEPDLE Chaos (${state.rows}×${state.cols})`
+          : `STEPDLE Practice (${state.rows}×${state.cols})`
         : `STEPDLE ${BOARD_PRESETS[state.boardMode].label} #${puzzleNum} (${state.rows}×${state.cols})`;
 
     let modeLine;
@@ -1073,12 +1067,15 @@
   function openModeSheet() {
     syncModeButtons();
     const isPractice = state.boardMode === "practice";
+    const isChaos = isChaosActive();
     const hasPracticeProgress =
       isPractice && !state.completed && (state.currentCol > 0 || state.mistakes > 0);
     const isDeduction = state.ruleMode === "deduction";
 
     el.sheetPracticeWarn.classList.toggle("hidden", !hasPracticeProgress);
-    el.sheetEnterPracticeBtn.classList.toggle("hidden", isPractice);
+    el.sheetEnterPracticeBtn.classList.toggle("hidden", isPractice && !isChaos);
+    el.sheetEnterChaosBtn.classList.toggle("hidden", isChaos);
+    el.sheetFreePlayBtns.classList.toggle("hidden", false);
     el.sheetPracticeControls.classList.toggle("hidden", !isPractice);
     el.sheetPracticeSize.value = el.practiceSizeSelect.value;
     el.sheetBest.textContent = `${state.bestCol} / ${state.cols}`;
@@ -1099,7 +1096,9 @@
 
     const modeLabel =
       state.boardMode === "practice"
-        ? `Practice ${state.rows}×${state.cols} · ${isChaosActive() ? "Peek · Chaos" : RULE_LABELS[state.ruleMode]}`
+        ? isChaosActive()
+          ? `Chaos ${state.rows}×${state.cols} · Peek`
+          : `Practice ${state.rows}×${state.cols} · ${RULE_LABELS[state.ruleMode]}`
         : `${BOARD_PRESETS[state.boardMode].label} · ${RULE_LABELS[state.ruleMode]}`;
     el.statsModeScope.textContent = modeLabel;
 
@@ -1140,21 +1139,31 @@
   }
 
   function switchBoardMode(mode, fromSheet = false) {
-    if (mode === state.boardMode) {
+    if (mode === state.boardMode && !state.chaos) {
       if (fromSheet) closeModal(el.modeSheet);
       return;
     }
     state.boardMode = mode;
+    state.chaos = false;
     if (fromSheet) closeModal(el.modeSheet);
     initGame(mode === "practice");
   }
 
+  function enterChaosMode(fromSheet = false) {
+    state.boardMode = "practice";
+    state.ruleMode = "flash";
+    state.chaos = true;
+    if (fromSheet) closeModal(el.modeSheet);
+    initGame(true);
+  }
+
   function switchRuleMode(rule, fromSheet = false) {
-    if (rule === state.ruleMode) {
+    if (rule === state.ruleMode && !state.chaos) {
       if (fromSheet) closeModal(el.modeSheet);
       return;
     }
     state.ruleMode = rule;
+    if (rule !== "flash") state.chaos = false;
     if (fromSheet) closeModal(el.modeSheet);
     initGame(state.boardMode === "practice");
   }
@@ -1194,19 +1203,10 @@
   });
 
   el.enterPracticeBtn.addEventListener("click", () => switchBoardMode("practice", false));
+  el.enterChaosBtn.addEventListener("click", () => enterChaosMode(false));
   el.exitPracticeBtn.addEventListener("click", () => switchBoardMode("daily", false));
   el.sheetEnterPracticeBtn.addEventListener("click", () => switchBoardMode("practice", true));
-
-  el.chaosToggleBtn.addEventListener("click", () => {
-    state.chaos = !state.chaos;
-    initGame(true);
-  });
-
-  el.sheetChaosToggleBtn.addEventListener("click", () => {
-    state.chaos = !state.chaos;
-    closeModal(el.modeSheet);
-    initGame(true);
-  });
+  el.sheetEnterChaosBtn.addEventListener("click", () => enterChaosMode(true));
 
   el.newBoardBtn.addEventListener("click", () => initGame(true));
 

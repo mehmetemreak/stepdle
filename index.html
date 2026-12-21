@@ -103,13 +103,13 @@
       </div>
       <div class="footer-actions">
         <button type="button" id="enterPracticeBtn" class="btn secondary desktop-only">Play Practice</button>
+        <button type="button" id="enterChaosBtn" class="btn secondary desktop-only">Play Chaos</button>
         <button type="button" id="exitPracticeBtn" class="btn secondary desktop-only hidden">&larr; Back to Daily</button>
-        <select id="practiceSizeSelect" class="size-select desktop-only hidden" aria-label="Practice board size">
+        <select id="practiceSizeSelect" class="size-select desktop-only hidden" aria-label="Board size">
           <option value="5x12">5×12 (Daily size)</option>
           <option value="6x20">6×20 (Survivor size)</option>
           <option value="4x8">4×8 (Quick)</option>
         </select>
-        <button type="button" id="chaosToggleBtn" class="btn secondary desktop-only hidden" aria-pressed="false" title="Any tile in the next step (Peek only)">Chaos</button>
         <button type="button" id="newBoardBtn" class="btn secondary desktop-only hidden">New board</button>
         <button type="button" id="shareInlineBtn" class="btn primary hidden">See result</button>
       </div>
@@ -158,18 +158,20 @@
         </div>
 
         <div class="sheet-section sheet-divider">
-          <div class="sheet-label">Practice</div>
-          <button type="button" id="sheetEnterPracticeBtn" class="btn secondary full">Play Practice</button>
+          <div class="sheet-label">Free play</div>
+          <div id="sheetFreePlayBtns" class="sheet-practice-row">
+            <button type="button" id="sheetEnterPracticeBtn" class="btn secondary">Play Practice</button>
+            <button type="button" id="sheetEnterChaosBtn" class="btn secondary">Play Chaos</button>
+          </div>
           <div id="sheetPracticeControls" class="sheet-practice-col hidden">
             <div class="sheet-practice-row">
-              <select id="sheetPracticeSize" class="size-select" aria-label="Practice board size">
+              <select id="sheetPracticeSize" class="size-select" aria-label="Board size">
                 <option value="5x12">5×12 (Daily size)</option>
                 <option value="6x20">6×20 (Survivor size)</option>
                 <option value="4x8">4×8 (Quick)</option>
               </select>
               <button type="button" id="sheetNewBoardBtn" class="btn secondary">New board</button>
             </div>
-            <button type="button" id="sheetChaosToggleBtn" class="btn secondary full hidden" aria-pressed="false">Chaos: Off (any tile next)</button>
           </div>
         </div>
       </div>

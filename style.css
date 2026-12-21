@@ -770,7 +770,8 @@ kbd {
   gap: 8px;
 }
 
-.sheet-practice-row .size-select {
+.sheet-practice-row .size-select,
+.sheet-practice-row .btn {
   flex: 1;
 }
 
