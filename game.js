@@ -1,0 +1,758 @@
+(() => {
+  "use strict";
+
+  // --- Constants & Config ---
+  const EPOCH_DATE = new Date(2026, 11, 21); // Dec 21, 2026 = Puzzle #1
+  const STORAGE_STATS_KEY = "stepdle_stats_v1";
+  const STORAGE_DAILY_KEY = "stepdle_daily_state_v1";
+
+  const BOARD_PRESETS = {
+    daily: { rows: 5, cols: 12, label: "Daily" },
+    survivor: { rows: 6, cols: 20, label: "Survivor" },
+    practice: { rows: 5, cols: 12, label: "Practice" },
+  };
+
+  const RULE_LABELS = {
+    classic: "Classic",
+    flash: "Flash Peek",
+    deduction: "Deduction",
+  };
+
+  // --- Seeded PRNG (FNV-1a + Mulberry32) ---
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function getTodayKey() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function getPuzzleNumber() {
+    const now = new Date();
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.floor((todayMidnight - EPOCH_DATE) / 86400000);
+    return Math.max(1, diffDays + 1);
+  }
+
+  function generatePath(rows, cols, seedStr) {
+    const rng = seedStr ? mulberry32(hashSeed(seedStr)) : Math.random;
+    const path = [];
+    for (let c = 0; c < cols; c++) {
+      path.push(Math.floor(rng() * rows));
+    }
+    return path;
+  }
+
+  // --- Persistence ---
+  function loadStats() {
+    try {
+      const raw = localStorage.getItem(STORAGE_STATS_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return {
+      played: 0,
+      dailyStreak: 0,
+      maxStreak: 0,
+      lastDailyDate: null,
+      bestAttemptsDaily: null,
+      bestAttemptsSurvivor: null,
+    };
+  }
+
+  function saveStats(stats) {
+    try {
+      localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(stats));
+    } catch (_) {}
+  }
+
+  function loadDailyCache() {
+    try {
+      const raw = localStorage.getItem(STORAGE_DAILY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.date === getTodayKey()) return parsed.modes || {};
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function saveDailyModeState(cacheKey, data) {
+    try {
+      const modes = loadDailyCache();
+      modes[cacheKey] = data;
+      localStorage.setItem(
+        STORAGE_DAILY_KEY,
+        JSON.stringify({ date: getTodayKey(), modes })
+      );
+    } catch (_) {}
+  }
+
+  // --- App State ---
+  let state = {
+    boardMode: "daily", // daily | survivor | practice
+    ruleMode: "classic", // classic | flash | deduction
+    rows: 5,
+    cols: 12,
+    path: [],
+    currentCol: 0,
+    bestCol: 0,
+    attempts: 1,
+    mistakes: 0,
+    colMisses: [],
+    eliminated: {}, // for deduction mode: { "r,c": true }
+    completed: false,
+    locked: false,
+    peeking: false,
+    elapsedSec: 0,
+    started: false,
+    practiceSeed: 0,
+  };
+
+  let timerInterval = null;
+  let peekInterval = null;
+  let toastTimeout = null;
+
+  // --- DOM Elements ---
+  const el = {
+    puzzleBadge: document.getElementById("puzzleBadge"),
+    boardModeGroup: document.getElementById("boardModeGroup"),
+    ruleModeGroup: document.getElementById("ruleModeGroup"),
+    hudStep: document.getElementById("hudStep"),
+    hudBest: document.getElementById("hudBest"),
+    hudAttempts: document.getElementById("hudAttempts"),
+    hudMistakes: document.getElementById("hudMistakes"),
+    hudTime: document.getElementById("hudTime"),
+    peekBarWrap: document.getElementById("peekBarWrap"),
+    peekSeconds: document.getElementById("peekSeconds"),
+    peekFill: document.getElementById("peekFill"),
+    toast: document.getElementById("toast"),
+    boardScroll: document.getElementById("boardScroll"),
+    boardWrap: document.getElementById("boardWrap"),
+    rowHints: document.getElementById("rowHints"),
+    grid: document.getElementById("grid"),
+    colLabels: document.getElementById("colLabels"),
+    maxKeyHint: document.getElementById("maxKeyHint"),
+    practiceSizeSelect: document.getElementById("practiceSizeSelect"),
+    newBoardBtn: document.getElementById("newBoardBtn"),
+    shareInlineBtn: document.getElementById("shareInlineBtn"),
+    helpBtn: document.getElementById("helpBtn"),
+    statsBtn: document.getElementById("statsBtn"),
+    helpModal: document.getElementById("helpModal"),
+    statsModal: document.getElementById("statsModal"),
+    winBanner: document.getElementById("winBanner"),
+    winSummary: document.getElementById("winSummary"),
+    statPlayed: document.getElementById("statPlayed"),
+    statStreak: document.getElementById("statStreak"),
+    statMaxStreak: document.getElementById("statMaxStreak"),
+    statBestAttempts: document.getElementById("statBestAttempts"),
+    shareSection: document.getElementById("shareSection"),
+    sharePreview: document.getElementById("sharePreview"),
+    copyShareBtn: document.getElementById("copyShareBtn"),
+  };
+
+  // --- Utilities ---
+  function formatTime(totalSec) {
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function showToast(msg, duration = 1700) {
+    clearTimeout(toastTimeout);
+    el.toast.textContent = msg;
+    el.toast.classList.add("show");
+    toastTimeout = setTimeout(() => {
+      el.toast.classList.remove("show");
+    }, duration);
+  }
+
+  function stopTimers() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    if (peekInterval) {
+      clearInterval(peekInterval);
+      peekInterval = null;
+    }
+  }
+
+  function startTimer() {
+    if (timerInterval || state.completed) return;
+    state.started = true;
+    timerInterval = setInterval(() => {
+      if (!state.completed && !state.peeking) {
+        state.elapsedSec += 1;
+        el.hudTime.textContent = formatTime(state.elapsedSec);
+        persistIfSeeded();
+      }
+    }, 1000);
+  }
+
+  function getCacheKey() {
+    return `${state.boardMode}:${state.ruleMode}`;
+  }
+
+  function isSeededDaily() {
+    return state.boardMode === "daily" || state.boardMode === "survivor";
+  }
+
+  function persistIfSeeded() {
+    if (!isSeededDaily()) return;
+    saveDailyModeState(getCacheKey(), {
+      currentCol: state.currentCol,
+      bestCol: state.bestCol,
+      attempts: state.attempts,
+      mistakes: state.mistakes,
+      colMisses: state.colMisses,
+      eliminated: state.eliminated,
+      completed: state.completed,
+      elapsedSec: state.elapsedSec,
+    });
+  }
+
+  // --- Board Initialization ---
+  function initGame(forceNewPractice = false) {
+    stopTimers();
+    el.peekBarWrap.classList.add("hidden");
+
+    let rows, cols;
+    if (state.boardMode === "practice") {
+      const [r, c] = el.practiceSizeSelect.value.split("x").map(Number);
+      rows = r;
+      cols = c;
+    } else {
+      rows = BOARD_PRESETS[state.boardMode].rows;
+      cols = BOARD_PRESETS[state.boardMode].cols;
+    }
+
+    state.rows = rows;
+    state.cols = cols;
+    state.locked = false;
+    state.peeking = false;
+    state.started = false;
+
+    const todayKey = getTodayKey();
+    const puzzleNum = getPuzzleNumber();
+
+    if (isSeededDaily()) {
+      const seedStr = `stepdle:${todayKey}:${state.boardMode}:${state.ruleMode}`;
+      state.path = generatePath(rows, cols, seedStr);
+
+      const cached = loadDailyCache()[getCacheKey()];
+      if (cached && Array.isArray(cached.colMisses) && cached.colMisses.length === cols) {
+        state.currentCol = cached.currentCol;
+        state.bestCol = cached.bestCol;
+        state.attempts = cached.attempts;
+        state.mistakes = cached.mistakes;
+        state.colMisses = cached.colMisses;
+        state.eliminated = cached.eliminated || {};
+        state.completed = Boolean(cached.completed);
+        state.elapsedSec = cached.elapsedSec || 0;
+      } else {
+        resetRunCounters(cols);
+      }
+
+      el.puzzleBadge.textContent =
+        state.boardMode === "daily"
+          ? `Daily #${puzzleNum}`
+          : `Survivor #${puzzleNum}`;
+    } else {
+      if (forceNewPractice || state.path.length !== cols) {
+        state.practiceSeed = Date.now() + Math.floor(Math.random() * 1e6);
+        state.path = generatePath(rows, cols, null);
+      }
+      resetRunCounters(cols);
+      el.puzzleBadge.textContent = `Practice ${rows}×${cols}`;
+    }
+
+    // Toggle practice-only UI
+    const isPractice = state.boardMode === "practice";
+    el.practiceSizeSelect.classList.toggle("hidden", !isPractice);
+    el.newBoardBtn.classList.toggle("hidden", !isPractice);
+    el.maxKeyHint.textContent = String(rows);
+    el.boardWrap.classList.toggle("compact", cols >= 16);
+
+    buildBoardDOM();
+    updateHUD();
+    updateTileStates();
+    el.shareInlineBtn.classList.toggle("hidden", !state.completed);
+
+    // Trigger Flash Peek if applicable and not already started/completed
+    if (
+      state.ruleMode === "flash" &&
+      !state.completed &&
+      state.currentCol === 0 &&
+      state.mistakes === 0 &&
+      state.attempts === 1
+    ) {
+      runFlashPeek();
+    }
+  }
+
+  function resetRunCounters(cols) {
+    state.currentCol = 0;
+    state.bestCol = 0;
+    state.attempts = 1;
+    state.mistakes = 0;
+    state.colMisses = new Array(cols).fill(0);
+    state.eliminated = {};
+    state.completed = false;
+    state.elapsedSec = 0;
+  }
+
+  function runFlashPeek() {
+    state.peeking = true;
+    state.locked = true;
+    const totalMs = state.cols >= 16 ? 4000 : 2500;
+    const startTs = performance.now();
+
+    el.peekBarWrap.classList.remove("hidden");
+    el.peekFill.style.width = "100%";
+
+    // Reveal all safe tiles temporarily
+    for (let c = 0; c < state.cols; c++) {
+      const tile = getTileEl(state.path[c], c);
+      if (tile) {
+        tile.classList.add("is-peek");
+        tile.textContent = "✓";
+      }
+    }
+
+    peekInterval = setInterval(() => {
+      const elapsed = performance.now() - startTs;
+      const remaining = Math.max(0, totalMs - elapsed);
+      const pct = (remaining / totalMs) * 100;
+      el.peekFill.style.width = `${pct}%`;
+      el.peekSeconds.textContent = `${(remaining / 1000).toFixed(1)}s`;
+
+      if (remaining <= 0) {
+        clearInterval(peekInterval);
+        peekInterval = null;
+        state.peeking = false;
+        state.locked = false;
+        el.peekBarWrap.classList.add("hidden");
+        updateTileStates();
+        showToast("Go! Recall the path.");
+      }
+    }, 50);
+  }
+
+  // --- DOM Construction ---
+  function buildBoardDOM() {
+    el.grid.innerHTML = "";
+    el.rowHints.innerHTML = "";
+    el.colLabels.innerHTML = "";
+
+    el.grid.style.gridTemplateColumns = `repeat(${state.cols}, var(--tile-size))`;
+    el.grid.style.gridTemplateRows = `repeat(${state.rows}, var(--tile-size))`;
+    el.colLabels.style.gridTemplateColumns = `repeat(${state.cols}, var(--tile-size))`;
+
+    for (let r = 0; r < state.rows; r++) {
+      const hint = document.createElement("div");
+      hint.className = "row-hint";
+      hint.textContent = String(r + 1);
+      el.rowHints.appendChild(hint);
+    }
+
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tile";
+        btn.dataset.row = String(r);
+        btn.dataset.col = String(c);
+        btn.setAttribute("aria-label", `Row ${r + 1}, Column ${c + 1}`);
+        btn.addEventListener("click", () => handleTilePick(r, c));
+        el.grid.appendChild(btn);
+      }
+    }
+
+    for (let c = 0; c < state.cols; c++) {
+      const lbl = document.createElement("div");
+      lbl.className = "col-label";
+      lbl.dataset.col = String(c);
+      lbl.textContent = String(c + 1);
+      el.colLabels.appendChild(lbl);
+    }
+  }
+
+  function getTileEl(row, col) {
+    return el.grid.querySelector(`.tile[data-row="${row}"][data-col="${col}"]`);
+  }
+
+  function updateHUD() {
+    const displayStep = state.completed ? state.cols : state.currentCol + 1;
+    el.hudStep.textContent = `${displayStep} / ${state.cols}`;
+    el.hudBest.textContent = `${state.bestCol} / ${state.cols}`;
+    el.hudAttempts.textContent = String(state.attempts);
+    el.hudMistakes.textContent = String(state.mistakes);
+    el.hudTime.textContent = formatTime(state.elapsedSec);
+  }
+
+  function updateTileStates() {
+    const tiles = el.grid.querySelectorAll(".tile");
+    tiles.forEach((tile) => {
+      const r = Number(tile.dataset.row);
+      const c = Number(tile.dataset.col);
+
+      tile.classList.remove(
+        "is-active",
+        "is-future",
+        "is-safe",
+        "is-wrong",
+        "is-peek",
+        "is-eliminated"
+      );
+      tile.textContent = "";
+
+      if (c < state.currentCol || state.completed) {
+        if (state.path[c] === r) {
+          tile.classList.add("is-safe");
+          tile.textContent = "✓";
+        }
+      } else if (c === state.currentCol && !state.completed) {
+        if (state.ruleMode === "deduction" && state.eliminated[`${r},${c}`]) {
+          tile.classList.add("is-eliminated");
+          tile.textContent = "✕";
+        } else {
+          tile.classList.add("is-active");
+        }
+      } else {
+        tile.classList.add("is-future");
+      }
+    });
+
+    const labels = el.colLabels.querySelectorAll(".col-label");
+    labels.forEach((lbl) => {
+      const c = Number(lbl.dataset.col);
+      lbl.classList.remove("active-col", "cleared-col", "best-col");
+      if (state.completed || c < state.currentCol) {
+        lbl.classList.add("cleared-col");
+      } else if (c === state.currentCol) {
+        lbl.classList.add("active-col");
+      }
+      if (state.bestCol > 0 && c === state.bestCol - 1 && !state.completed) {
+        lbl.classList.add("best-col");
+      }
+    });
+
+    // Keep active column scrolled into view on narrow viewports
+    if (!state.completed) {
+      const activeLbl = el.colLabels.querySelector(`.col-label[data-col="${state.currentCol}"]`);
+      if (activeLbl) {
+        activeLbl.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+      }
+    }
+  }
+
+  // --- Gameplay ---
+  function handleTilePick(row, col) {
+    if (state.locked || state.completed || state.peeking) return;
+    if (col !== state.currentCol) return;
+    if (state.ruleMode === "deduction" && state.eliminated[`${row},${col}`]) return;
+
+    if (!state.started) startTimer();
+
+    const isCorrect = state.path[col] === row;
+    const tile = getTileEl(row, col);
+
+    if (isCorrect) {
+      state.currentCol += 1;
+      if (state.currentCol > state.bestCol) {
+        state.bestCol = state.currentCol;
+      }
+
+      if (state.currentCol >= state.cols) {
+        handleWin();
+      } else {
+        updateHUD();
+        updateTileStates();
+        persistIfSeeded();
+      }
+      return;
+    }
+
+    // Wrong tile
+    state.mistakes += 1;
+    state.colMisses[col] += 1;
+
+    if (state.ruleMode === "deduction") {
+      state.eliminated[`${row},${col}`] = true;
+      if (tile) {
+        tile.classList.add("is-wrong");
+        tile.textContent = "✕";
+      }
+      updateHUD();
+      persistIfSeeded();
+      setTimeout(() => {
+        updateTileStates();
+      }, 260);
+      return;
+    }
+
+    // Classic & Flash Peek: reset to column 1
+    state.locked = true;
+    if (tile) {
+      tile.classList.remove("is-active");
+      tile.classList.add("is-wrong");
+      tile.textContent = "✕";
+    }
+    updateHUD();
+
+    const resetMsg =
+      col === 0
+        ? "Wrong tile — try Column 1 again"
+        : `Slipped at Column ${col + 1} — back to Column 1`;
+    showToast(resetMsg, 1400);
+
+    setTimeout(() => {
+      // Animate previously cleared safe tiles flipping back
+      for (let c = 0; c < state.currentCol; c++) {
+        const safeTile = getTileEl(state.path[c], c);
+        if (safeTile) safeTile.classList.add("is-resetting");
+      }
+
+      setTimeout(() => {
+        state.currentCol = 0;
+        state.attempts += 1;
+        state.locked = false;
+        el.grid.querySelectorAll(".is-resetting").forEach((t) => t.classList.remove("is-resetting"));
+        updateHUD();
+        updateTileStates();
+        persistIfSeeded();
+      }, 220);
+    }, 520);
+  }
+
+  function handleWin() {
+    state.completed = true;
+    stopTimers();
+    updateHUD();
+    updateTileStates();
+    persistIfSeeded();
+    el.shareInlineBtn.classList.remove("hidden");
+
+    // Record stats
+    recordWinStats();
+
+    // Ripple celebrate across safe path
+    for (let c = 0; c < state.cols; c++) {
+      const safeTile = getTileEl(state.path[c], c);
+      if (safeTile) {
+        setTimeout(() => {
+          safeTile.classList.add("is-celebrate");
+        }, c * 45);
+      }
+    }
+
+    setTimeout(() => {
+      openStatsModal(true);
+    }, Math.min(900, state.cols * 45 + 320));
+  }
+
+  function recordWinStats() {
+    const stats = loadStats();
+    stats.played += 1;
+
+    if (state.boardMode === "daily") {
+      const today = getTodayKey();
+      if (stats.lastDailyDate !== today) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+
+        stats.dailyStreak = stats.lastDailyDate === yKey ? stats.dailyStreak + 1 : 1;
+        stats.maxStreak = Math.max(stats.maxStreak, stats.dailyStreak);
+        stats.lastDailyDate = today;
+      }
+      if (stats.bestAttemptsDaily === null || state.attempts < stats.bestAttemptsDaily) {
+        stats.bestAttemptsDaily = state.attempts;
+      }
+    } else if (state.boardMode === "survivor") {
+      if (stats.bestAttemptsSurvivor === null || state.attempts < stats.bestAttemptsSurvivor) {
+        stats.bestAttemptsSurvivor = state.attempts;
+      }
+    }
+
+    saveStats(stats);
+  }
+
+  // --- Share Card ---
+  function buildShareText() {
+    const puzzleNum = getPuzzleNumber();
+    const header =
+      state.boardMode === "practice"
+        ? `STEPDLE Practice (${state.rows}×${state.cols})`
+        : `STEPDLE ${BOARD_PRESETS[state.boardMode].label} #${puzzleNum} (${state.rows}×${state.cols})`;
+
+    const modeLine = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${state.mistakes} miss${state.mistakes === 1 ? "" : "es"} · ${formatTime(state.elapsedSec)}`;
+
+    // Spoiler-free per-column miss heatmap:
+    // 🟩 0 misses, 🟨 1 miss, 🟧 2 misses, 🟥 3+ misses
+    const squares = state.colMisses.map((m) => {
+      if (m === 0) return "🟩";
+      if (m === 1) return "🟨";
+      if (m === 2) return "🟧";
+      return "🟥";
+    });
+
+    // Wrap into neat rows of 10 if 20 columns, else single row
+    const gridLines = [];
+    const chunkSize = state.cols > 12 ? 10 : state.cols;
+    for (let i = 0; i < squares.length; i += chunkSize) {
+      gridLines.push(squares.slice(i, i + chunkSize).join(""));
+    }
+
+    return `${header}\n${modeLine}\n\n${gridLines.join("\n")}`;
+  }
+
+  // --- Modals ---
+  function openModal(modalEl) {
+    modalEl.classList.remove("hidden");
+  }
+
+  function closeModal(modalEl) {
+    modalEl.classList.add("hidden");
+  }
+
+  function openStatsModal(showWin = false) {
+    const stats = loadStats();
+    el.statPlayed.textContent = String(stats.played);
+    el.statStreak.textContent = String(stats.dailyStreak);
+    el.statMaxStreak.textContent = String(stats.maxStreak);
+
+    const bestRuns =
+      state.boardMode === "survivor"
+        ? stats.bestAttemptsSurvivor
+        : stats.bestAttemptsDaily;
+    el.statBestAttempts.textContent = bestRuns === null ? "—" : String(bestRuns);
+
+    if (showWin || state.completed) {
+      el.winBanner.classList.remove("hidden");
+      el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${state.mistakes} miss${state.mistakes === 1 ? "" : "es"} · ${formatTime(state.elapsedSec)}`;
+      el.shareSection.classList.remove("hidden");
+      el.sharePreview.textContent = buildShareText();
+    } else {
+      el.winBanner.classList.add("hidden");
+      el.shareSection.classList.add("hidden");
+    }
+
+    openModal(el.statsModal);
+  }
+
+  // --- Event Listeners ---
+  el.boardModeGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    const mode = btn.dataset.board;
+    if (mode === state.boardMode) return;
+
+    state.boardMode = mode;
+    el.boardModeGroup.querySelectorAll(".seg-btn").forEach((b) =>
+      b.classList.toggle("active", b === btn)
+    );
+    initGame(mode === "practice");
+  });
+
+  el.ruleModeGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    const rule = btn.dataset.rule;
+    if (rule === state.ruleMode) return;
+
+    state.ruleMode = rule;
+    el.ruleModeGroup.querySelectorAll(".seg-btn").forEach((b) =>
+      b.classList.toggle("active", b === btn)
+    );
+    initGame(state.boardMode === "practice");
+  });
+
+  el.practiceSizeSelect.addEventListener("change", () => {
+    if (state.boardMode === "practice") initGame(true);
+  });
+
+  el.newBoardBtn.addEventListener("click", () => {
+    initGame(true);
+  });
+
+  el.shareInlineBtn.addEventListener("click", () => {
+    openStatsModal(true);
+  });
+
+  el.helpBtn.addEventListener("click", () => openModal(el.helpModal));
+  el.statsBtn.addEventListener("click", () => openStatsModal(false));
+
+  document.querySelectorAll("[data-close]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.dataset.close);
+      if (target) closeModal(target);
+    });
+  });
+
+  [el.helpModal, el.statsModal].forEach((backdrop) => {
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) closeModal(backdrop);
+    });
+  });
+
+  el.copyShareBtn.addEventListener("click", async () => {
+    const text = buildShareText();
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Copied to clipboard!");
+    } catch (_) {
+      // Fallback for file:// or restricted clipboard
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Copied to clipboard!");
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeModal(el.helpModal);
+      closeModal(el.statsModal);
+      return;
+    }
+    if (
+      !el.helpModal.classList.contains("hidden") ||
+      !el.statsModal.classList.contains("hidden")
+    ) {
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    const num = Number(e.key);
+    if (Number.isInteger(num) && num >= 1 && num <= state.rows) {
+      handleTilePick(num - 1, state.currentCol);
+    }
+  });
+
+  // Boot
+  initGame(false);
+})();
