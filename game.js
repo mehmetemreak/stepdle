@@ -230,6 +230,7 @@
     hudMistakes: document.getElementById("hudMistakes"),
     hudTime: document.getElementById("hudTime"),
     peekBarWrap: document.getElementById("peekBarWrap"),
+    peekLabel: document.querySelector(".peek-label"),
     peekSeconds: document.getElementById("peekSeconds"),
     peekFill: document.getElementById("peekFill"),
     toast: document.getElementById("toast"),
@@ -599,43 +600,81 @@
 
     const token = gameToken;
     const totalMs = Math.max(2500, state.cols * 200);
-    const startTs = performance.now();
 
     el.peekBarWrap.classList.remove("hidden");
-    el.peekFill.style.width = "100%";
 
-    for (let c = 0; c < state.cols; c++) {
-      const tile = getTileEl(state.path[c], c);
-      if (tile) {
-        tile.classList.add("is-peek");
-        tile.textContent = "✓";
+    const startReveal = () => {
+      if (token !== gameToken) return;
+      el.peekLabel.classList.remove("is-ready");
+      el.peekFill.classList.remove("is-ready");
+      el.peekLabel.innerHTML = 'Memorize the path… <span id="peekSeconds"></span>';
+      el.peekSeconds = document.getElementById("peekSeconds");
+      el.peekFill.style.width = "100%";
+
+      const startTs = performance.now();
+      for (let c = 0; c < state.cols; c++) {
+        const tile = getTileEl(state.path[c], c);
+        if (tile) {
+          tile.classList.add("is-peek");
+          tile.textContent = "✓";
+        }
       }
+
+      peekInterval = setInterval(() => {
+        if (token !== gameToken) {
+          clearInterval(peekInterval);
+          peekInterval = null;
+          return;
+        }
+        const elapsed = performance.now() - startTs;
+        const remaining = Math.max(0, totalMs - elapsed);
+        const pct = (remaining / totalMs) * 100;
+        el.peekFill.style.width = `${pct}%`;
+        el.peekSeconds.textContent = `${(remaining / 1000).toFixed(1)}s`;
+
+        if (remaining <= 0) {
+          clearInterval(peekInterval);
+          peekInterval = null;
+          state.peeking = false;
+          state.locked = false;
+          clearPeekFit();
+          el.peekBarWrap.classList.add("hidden");
+          updateTileStates();
+          scrollToMobileBottom(true);
+          showToast("Go! From memory now.");
+        }
+      }, 50);
+    };
+
+    if (isChaosActive()) {
+      const readyMs = 2000;
+      const readyStart = performance.now();
+      el.peekLabel.classList.add("is-ready");
+      el.peekFill.classList.add("is-ready");
+      el.peekLabel.innerHTML = 'Chaos — get ready… <span id="peekSeconds">2</span>';
+      el.peekSeconds = document.getElementById("peekSeconds");
+      el.peekFill.style.width = "100%";
+
+      peekInterval = setInterval(() => {
+        if (token !== gameToken) {
+          clearInterval(peekInterval);
+          peekInterval = null;
+          return;
+        }
+        const elapsed = performance.now() - readyStart;
+        const remaining = Math.max(0, readyMs - elapsed);
+        el.peekFill.style.width = `${(remaining / readyMs) * 100}%`;
+        el.peekSeconds.textContent = String(Math.ceil(remaining / 1000));
+
+        if (remaining <= 0) {
+          clearInterval(peekInterval);
+          peekInterval = null;
+          startReveal();
+        }
+      }, 50);
+    } else {
+      startReveal();
     }
-
-    peekInterval = setInterval(() => {
-      if (token !== gameToken) {
-        clearInterval(peekInterval);
-        peekInterval = null;
-        return;
-      }
-      const elapsed = performance.now() - startTs;
-      const remaining = Math.max(0, totalMs - elapsed);
-      const pct = (remaining / totalMs) * 100;
-      el.peekFill.style.width = `${pct}%`;
-      el.peekSeconds.textContent = `${(remaining / 1000).toFixed(1)}s`;
-
-      if (remaining <= 0) {
-        clearInterval(peekInterval);
-        peekInterval = null;
-        state.peeking = false;
-        state.locked = false;
-        clearPeekFit();
-        el.peekBarWrap.classList.add("hidden");
-        updateTileStates();
-        scrollToMobileBottom(true);
-        showToast("Go! From memory now.");
-      }
-    }, 50);
   }
 
   // --- DOM Construction (DOM order stays Step 1 -> Step N) ---

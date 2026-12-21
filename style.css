@@ -281,6 +281,10 @@ body {
   margin-bottom: 5px;
 }
 
+.peek-label.is-ready {
+  color: var(--gold);
+}
+
 .peek-track {
   height: 6px;
   background: var(--surface-2);
@@ -294,6 +298,10 @@ body {
   background: var(--safe-bright);
   transform-origin: left;
   transition: width 0.08s linear;
+}
+
+.peek-fill.is-ready {
+  background: var(--gold);
 }
 
 /* Toast */
