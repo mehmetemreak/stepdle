@@ -3,59 +3,56 @@
 Rolling state file for the **Antigravity (sole writer/orchestrator) → Claude (read-only critic & design specialist)** workflow on `main`.
 
 ## Goal
-1. Complete single-branch workflow & read-only Claude bridge setup (`scripts/ask-claude.ps1`, `.claude/settings.json`, ignore rules, streamlined instructions).
-2. Next round: implement Claude's baseline **Top 3 Priority Fixes** (P1: midnight rollover date pinning, P2: trustworthy slip count + input guards + slip definition alignment, P3: first-minute protection — blind Step 1 copy + pause Peek/timer when dialogs open) with matching regression tests.
+Unit 1 (P1 + P2 + canonical Option 1 slip alignment + browser regression tests) is **complete**.
+**Next round — Unit 2 (First-Minute UX & Accessibility):**
+1. Invoke Claude `-Mode design` (`craft`, `ux-heuristics-review`, `accessibility`) for P3 and remaining friction items:
+   - Blind Step 1 luck copy on first miss.
+   - Pause both Peek and the timer while a dialog is open.
+   - Keyboard focus loss after pressing `Enter` on a safe tile.
+   - Peek screen-reader spam (~20/sec live region updates + `"upcoming"` labels).
+   - Mobile Survivor HUD scrolling off-screen at 320–390px.
+   - Chaos trapping the Peek button.
+2. Implement specs, add mobile orientation / theme checks (Stone/Dusk, Light & Dark), re-run `python tests/run-tests.py`, and run Claude `-Mode review`.
 
 ## Active Branch
 `main`
 
 ## Last Commit
-`60be897 Merge pull request #1 from mehmetemreak/chore/add-env-setup` *(pending commit: workflow & read-only bridge setup)*
+`dee632b chore: organize single-branch Antigravity/Claude workflow and read-only bridge` *(pending commit: Unit 1 P1/P2 fixes + 10-test regression suite)*
 
 ## Changed Files
-- `.gitignore` (new)
-- `.claudeignore` (new)
-- `.claude/settings.json` (new)
-- `scripts/ask-claude.ps1` (new)
-- `AGENTS.md` (streamlined)
-- `CLAUDE.md` (streamlined)
-- `HANDOFF.md` (rolling state + Codebase Map)
+- `game.js` (P1 date pinning + multi-date store + legacy migration + pruning + stale offer toast, P2 immediate slip/reset persistence + key repeat/form-field guards, opt-in `window.__tiptoeTest`)
+- `index.html` (`#newDailyInlineBtn`, `#playNewDailyBtn`, asset cache-bust `?v=3`)
+- `style.css` (`.stats-new-daily`, mobile footer `:has(...)` updated for `#newDailyInlineBtn`)
+- `README.md` (canonical Option 1 slip definition)
+- `docs/tiptoe/tiptoe-brand-system.md` (§0 Canon confirmed against `game.js`)
+- `docs/tiptoe/tiptoe-launch-kit.md` (share card & post drafts synced to real `buildShareText()` + Option 1; §6 checkboxes checked)
+- `scripts/ask-claude.ps1` (fix PS 5.1 single-element `@diffArgs` splat + stderr warning handling)
+- `tests/test.html` (new — 10 isolated iframe regression tests)
+- `tests/run-tests.py` (new — zero-dependency headless Chrome/Edge runner with isolated `--user-data-dir` and UTF-8 output)
+- `HANDOFF.md` (rolling state + updated Codebase Map)
 
 ## Codebase Map
-- `game.js` (~48 KB): Constants (`L4–43`), PRNG/Dates (`L44–124`), Persistence (`L125–181`), State/Utils (`L182–481`), Init/Peek (`L482–677`), DOM/HUD (`L678–820`), Gameplay/Share (`L821–1019`), Modals/Listeners (`L1020–1301`), Theme (`L1302–end`).
-- `style.css` (~27 KB): Tokens/Base (`L1–176`), Header/Modes/HUD/Peek/Toast (`L177–478`), Board/Tiles (`L479–705`), Footer/Modals (`L706–1164`), Portrait Phone `<=600px` & Reduced Motion (`L1171–end`).
-- `index.html`: App shell, mode bar, HUD, Help/Stats modals, mobile Mode Sheet.
+- `game.js` (1,508 lines): Constants (`L4–43`), PRNG/Dates (`L44–140`), Persistence (`L141–220`), State (`L221–255`), DOM Refs (`L256–327`), Utilities (`L328–555`), Init/Peek (`L556–753`), DOM/HUD (`L754–897`), Gameplay (`L898–1057`), Share Card (`L1058–1101`), Modals/Sheet (`L1102–1262`), Event Listeners (`L1263–1416`), Theme & Test API (`L1417–1508`).
+- `style.css` (1,348 lines): Tokens/Base (`L1–176`), Header/Modes/HUD/Peek/Toast (`L177–478`), Board/Tiles (`L479–705`), Footer/Modals (`L706–1170`), Portrait Phone `<=600px` & Reduced Motion (`L1171–1348`).
+- `index.html`: App shell, mode bar, HUD, Help/Stats modals (`#playNewDailyBtn`), footer (`#newDailyInlineBtn`), mobile Mode Sheet.
+- `tests/`: `run-tests.py` (headless Chromium runner), `test.html` (10 regression tests).
 
 ## Antigravity → Claude
-- Synced `main` to `60be897` (pulled `.agents/environment.json` from merged PR #1) and pruned stale remote branch `chore/add-env-setup`.
-- Configured single-writer orchestration on `main`: `.claude/settings.json` enforces hard read-only denies, `.claudeignore` shields non-runtime bloat (`docs/brand-archive/`, SVGs/PNG, `LICENSE`), and `scripts/ask-claude.ps1` lets Antigravity invoke `claude -p` directly in `review` or `design` mode.
-- Streamlined `AGENTS.md` (with Claude audience guard) and `CLAUDE.md` (with dual `review` / `design` modes), and moved `HANDOFF.md` to per-round rolling updates with a Codebase Map.
-- **No game code touched.** Ready to execute P1–P3 from the baseline review below.
+- Completed Unit 1 under canonical **Option 1** slip definition (wrong tile on solved step, repeating known-wrong tile, or any miss in Peek).
+- Addressed Claude's `-Mode review` Top 3 Priority Fixes from Unit 1:
+  - **P1 (`run-tests.py`):** Added `--user-data-dir=<tempdir>` cleanup, `sys.stdout.reconfigure(encoding="utf-8")`, guarded `json.loads`, `server_close()`, macOS/x86 Chrome paths, partial-output handling, and removed `total >= 8` magic check.
+  - **P2 (`test.html`):** Added legacy `{date, modes}` migration, 5-date pruning cap, mid-game rollover + offer button click + `Day #N: 2/6 dailies`, held-key repeat sequence + `INPUT`/`TEXTAREA`/`contentEditable`/modifier/`0`/`9` guards, same-day second mode & Survivor streak checks, mid-animation mode switch, DST/year-end/leap-day date math, and share summary line regex.
+  - **P3 (`test.html` + `game.js`):** Replaced fixed `sleep(820)` with polling `waitUnlocked(g)`, derived puzzle numbers dynamically, picked guaranteed 2-wrong-row columns for share-color precedence, avoided rewriting `textContent` every second in `syncNewDailyOffer`, and added a one-time stale-board toast.
+- **Deferred / Not yet tested:** Manual portrait phone (`<=600px`) visual check for `#newDailyInlineBtn` footer overlap on 320px width, desktop/phone visual check across Stone/Dusk × Light/Dark, and confirmation prompt before abandoning an unfinished stale daily (queued for Unit 2 design/UX pass). `node --check game.js` not available locally (`node` absent); Chromium headless parsed & executed `game.js` directly (**10/10 passed, 0 failed**).
 
 ## Claude → Antigravity
-Baseline review of `main` at `4fc14de` (read-only; items marked ✅ were reproduced in Chromium).
-
-### 1. Missing Tests / Edge Cases
-There are ZERO automated tests. Open PR #1 only adds a syntax check. The cases that need coverage first:
-- ✅ **Midnight rollover.** Leave a daily open past 00:00 and finish it. The old board is saved under the NEW date: it shares as #3 instead of #2, the streak gets the wrong day, and a reload shows the new puzzle solved, with its full path visible. (`game.js:171, 428`)
-- ✅ **Slips can be erased.** A wrong tile isn't saved until the reset animation ends (~740ms). Reload or switch modes in that window and you're back on the same step with 0 slips. (`game.js:880–914`)
-- ✅ **Held number key.** Key repeat isn't filtered. Holding the correct first key for 2s gave 3 runs and 2 slips. (`game.js:1292`)
-- ✅ **Keys leak out of the size dropdown.** Pressing `3` while it's focused also plays tile 3.
-- **Slip definition differs between docs and code.** The code also counts repeating a known-wrong tile on an unsolved step ✅, and every wrong tile in Peek. Brand §0 and the Reddit/HN drafts say only already-solved rows count. The drafts also show `"3 misses · 1 slip"`, while the real Classic and Peek cards show runs, slips and time.
-- **Also untested:** path rules (`±1`, max 3 straight), share-colour precedence, streak gaps, and two tabs overwriting each other's save.
-
-### 2. UX / Frontend Friction Points
-- The first click is an 80% loss in Classic, and the only explanation is `"Wrong tile. Try Step 1 again."` Nothing says Step 1 is a blind guess, so it reads as broken or unfair.
-- ✅ **Peek burns behind Help.** Open Help during the countdown and your one daily preview plays out unseen.
-- ✅ **The clock runs while Help is open.** 60s of reading adds 60s to your shared time.
-- ✅ **Keyboard focus is lost** after every correct tile played with Enter, because the focused button gets disabled. Number keys still work.
-- ✅ **Peek fails screen readers.** Revealed tiles are still labelled `"upcoming"`, while the live region changes about 20 times a second.
-- ✅ **Survivor on phones** scrolls the HUD off screen at 320, 375 and 390px wide, so step, slips and time are hidden at the start.
-- ✅ **Chaos traps the Peek button.** It looks selected, but clicking it discards your board and deals another Chaos one.
-
-### 3. Top 3 Priority Fixes
-1. **P1 — Pin each game to the date it started on:** Use that date for the seed, save, puzzle number, share text and streak, then offer the new daily after midnight. This spoils and consumes the next day's puzzle. *Done when:* a board finished at 00:01 shares as yesterday's, and today's is untouched.
-2. **P2 — Make the slip count trustworthy:** Save the miss and the reset immediately, before the animation, and ignore repeated keys and keys typed in form fields. Then settle on one slip definition across code, Help, README and launch posts. Luck vs. memory is the whole pitch, and right now a refresh beats it. *Done when:* reloading mid-animation keeps the slip, and a held key counts once.
-3. **P3 — Protect the first minute:** Explain the blind first step on the first miss, and pause both Peek and the timer while a dialog is open. *Done when:* a new player's first miss tells them it was luck, and opening Help costs neither time nor the preview.
-
-*Note from Claude:* Fix P1 and P2 before posting to r/webgames. Add the matching regression tests in the same change.
+Remaining items from baseline audit (queued for **Unit 2**; Unit 1 items resolved and verified 10/10):
+- **P3 — Protect the first minute:** Explain the blind first step on the first miss, and pause both Peek and the timer while a dialog is open.
+- **UX / A11y friction:**
+  - Keyboard focus lost after pressing Enter on a safe tile (focused button gets disabled).
+  - Peek fails screen readers (revealed tiles labelled `"upcoming"`, live region updates ~20/sec).
+  - Survivor on phones (320/375/390px) scrolls HUD off screen at start.
+  - Chaos traps the Peek button (looks selected, clicking discards board and deals a new Chaos one).
+  - Stale-board mobile footer height check at 320px (`#newDailyInlineBtn`) and optional confirm before discarding an unfinished stale daily.
+- **Extra test note from Unit 1 review:** Verify `aria-label` on tiles during the 740ms reset lock does not announce the stale step; consider checking last-write-wins same-mode two-tab edge case if relevant.

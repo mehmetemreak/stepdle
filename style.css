@@ -1093,6 +1093,10 @@ kbd {
   margin-top: 5px;
 }
 
+.stats-new-daily {
+  margin-bottom: 12px;
+}
+
 .stats-mode-scope {
   font-size: 0.74rem;
   font-weight: 700;
@@ -1329,7 +1333,7 @@ kbd {
     border-top: none;
   }
 
-  .footer-bar:not(:has(#shareInlineBtn:not(.hidden))) {
+  .footer-bar:not(:has(#shareInlineBtn:not(.hidden), #newDailyInlineBtn:not(.hidden))) {
     display: none;
   }
 }

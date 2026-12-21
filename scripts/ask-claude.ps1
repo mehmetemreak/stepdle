@@ -62,7 +62,11 @@ if ($DiffRef -ne '') {
         'staged'  { @('diff', '--cached') }
         default   { @('diff', $DiffRef) }
     }
-    $rawDiff = & git @diffArgs 2>&1
+    $diffArgs = @($diffArgs)
+    $prevErrPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $rawDiff = & git @diffArgs 2>$null
+    $ErrorActionPreference = $prevErrPref
     $diffText = if ($rawDiff) { ($rawDiff | Out-String).TrimEnd() } else { '' }
     if ($diffText -eq '') {
         $diffText = '(no diff)'

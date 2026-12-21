@@ -35,7 +35,7 @@
       document.documentElement.dataset.mode = m;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <div id="appShell" class="app">
@@ -138,6 +138,7 @@
           <option value="4x8">4×8 (Quick)</option>
         </select>
         <button type="button" id="newBoardBtn" class="btn secondary desktop-only hidden">New board</button>
+        <button type="button" id="newDailyInlineBtn" class="btn secondary hidden">Today's daily &rarr;</button>
         <button type="button" id="shareInlineBtn" class="btn primary hidden">See result</button>
       </div>
     </footer>
@@ -259,6 +260,7 @@
           <div id="winSummary" class="win-sub"></div>
           <div id="winTodayProgress" class="win-today hidden"></div>
         </div>
+        <button type="button" id="playNewDailyBtn" class="btn secondary full hidden stats-new-daily">Play today's daily &rarr;</button>
 
         <div id="statsModeScope" class="stats-mode-scope">Daily · Classic</div>
 
@@ -292,6 +294,6 @@
     </div>
   </div>
 
-  <script src="game.js?v=2"></script>
+  <script src="game.js?v=3"></script>
 </body>
 </html>

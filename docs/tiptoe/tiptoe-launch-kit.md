@@ -80,21 +80,21 @@
 ## 4. The Share Card (the real marketing channel)
 
 ```text
-tiptoe #42 · daily
-🟩🟩🟨🟩🟧🟩
-🟩🟥🟩🟩🟩🟩
-3 misses · 1 slip
-[domain]
+Tiptoe Daily #42 (5×12)
+Classic · 5 runs · 1 slip · 00:48
+
+🟩🟩🟨🟩🟧🟩🟩🟥🟩🟩🟩🟩
+mehmetemreak.github.io/stepdle
 ```
 
 **Rules**
-- **Daily (12 rows):** 2 lines × 6. **Survivor (20 rows):** 4 lines × 5. One row per tile, per the precedence rule in Canon §0.
-- **Summary line:** the exact counts, always, because 🟧 means "2+" and the line removes the ambiguity. `0 slips` is written out explicitly when it's zero; that's the brag.
-- **Peek used:** append ` · peeked` to line 1. Honest, and it stops "clean" runs from being quietly devalued.
-- **High-contrast mode:** same layout with the 🟦/❌ set from brand §3.
+- **Daily (12 steps):** single 12-tile strip. **Survivor (20 steps):** 2 lines × 10. One square per step, per the precedence rule in Canon §0 (`🟥` > `🟧` > `🟨` > `🟩`).
+- **Summary line:** matches the live game (`Classic|Peek · N runs · N slips · MM:SS`, or `Deduction · N misses · MM:SS`). `0 slips 🧠` is written out explicitly when it's zero; that's the brag.
+- **Multiple dailies:** when 2+ of the 6 daily modes are cleared on the same date, appends `Today: X/6 dailies` (or `Day #N: X/6 dailies` if finished after midnight).
+- **High-contrast mode:** same layout with the 🟦/❌ set from brand §3 (planned).
 - **No leading spaces** (v4's X draft used full-width spaces to align rows; they break on Android and in Discord).
 
-**Sanity check on the example:** 🟨 (1) + 🟧 (here exactly 2) = 3 misses; 🟥 = 1 slip. ✅
+**Sanity check on the example:** `🟨` (1 miss) + `🟧` (2+ discovery misses) + `🟥` (memory slip); `5 runs` matches 4 resets across those misses/slip. ✅
 
 ---
 
@@ -106,7 +106,7 @@ tiptoe #42 · daily
 
 > Each day there's a hidden path across a 5×12 grid. Every row has one safe tile, always next to the one before it. Step wrong and you're back at the start, so you have to replay the route from memory.
 >
-> The part I'm proudest of is the share card. A wrong guess on a row you haven't solved yet is a **miss**, and that's just luck (🟨 🟧). A wrong step on a row you'd *already* solved is a **slip** (🟥), and that one's on you. My best day: 4 misses, 0 slips. My worst: 1 miss, 3 slips.
+> The part I'm proudest of is the share card. A first wrong guess on an unsolved step is a discovery **miss** (🟨 🟧). Missing a step you already solved, repeating a tile you already saw was wrong, or missing in Peek is a **slip** (🟥), and that one's on you. My best day: 5 runs, 0 slips. My worst: 4 runs, 3 slips.
 >
 > No signup, works on your phone. There's also a 6×20 Survivor mode, a Peek mode (see the path once, then play), and a Deduction mode where wrong tiles stay marked.
 >
@@ -120,7 +120,7 @@ tiptoe #42 · daily
 
 > Tiptoe is a daily browser puzzle. You cross a grid one row at a time; each row hides one safe tile, within ±1 column of the previous one. A wrong step sends you back to row 1, so later attempts are mostly recall.
 >
-> The design problem I kept coming back to: most memory games collapse "unlucky guesses" and "bad memory" into one score. Tiptoe tracks them separately. A miss is a wrong tile in a row you hadn't solved yet. A slip is a wrong step in a row you had. The share card is spoiler-free and shows both.
+> The design problem I kept coming back to: most memory games collapse "unlucky guesses" and "bad memory" into one score. Tiptoe tracks them separately. A first wrong tile on an unsolved step (Classic/Deduction) is a discovery miss. Missing an already-solved step, repeating a known-wrong tile, or any miss in Peek counts as a memory slip. The share card is spoiler-free and separates them by color.
 >
 > Details: [seed — e.g. "the daily path comes from a date seed, so everyone gets the same board"]. [stack]. No accounts; [tracking — say exactly what you collect, or "no analytics"]. One static page, mobile-first. Modes: Classic, Peek (one preview, then Classic), Deduction (misses stay marked), Survivor (6×20), Chaos.
 >
@@ -136,12 +136,11 @@ tiptoe #42 · daily
 >
 > 🟩 first try · 🟨🟧 luck · 🟥 you forgot
 >
-> tiptoe #1 · daily
-> 🟩🟩🟨🟩🟧🟩
-> 🟩🟥🟩🟩🟩🟩
-> 3 misses · 1 slip
+> Tiptoe Daily #1 (5×12)
+> Classic · 5 runs · 1 slip · 00:48
 >
-> [link]
+> 🟩🟩🟨🟩🟧🟩🟩🟥🟩🟩🟩🟩
+> mehmetemreak.github.io/stepdle
 
 (Merges v4's two drafts: Set B's inline legend, which works for cold readers, plus Set A's real share card, which is the scroll-stopper.)
 
@@ -156,8 +155,8 @@ tiptoe #42 · daily
 
 **Order:** r/webgames (cheap playtest: does the scoring read cold?) → fix whatever confused people → Show HN on a weekday → X/Bluesky and daily-puzzle directories once the share card is final.
 
-- [ ] Canon §0 Slip definition confirmed against the code; in-game rules text matches it word for word
-- [ ] Share precedence (🟥 > 🟧 > 🟨 > 🟩) implemented and tested on a row with both a miss and a slip
+- [x] Canon §0 Slip definition confirmed against the code; in-game rules text matches it word for word
+- [x] Share precedence (🟥 > 🟧 > 🟨 > 🟩) implemented and tested on a row with both a miss and a slip
 - [ ] All icon files from brand §4.7 exported; `apple-touch-icon.png` opaque and square
 - [ ] Maskable icon checked in a maskable preview tool (grid corners not clipped)
 - [ ] OG card exported and previewed in the X, Discord, iMessage and LinkedIn unfurls

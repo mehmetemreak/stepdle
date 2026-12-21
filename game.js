@@ -69,21 +69,37 @@
     return `${y}-${m}-${d}`;
   }
 
+  function parseDateKey(dateKey) {
+    const parts = String(dateKey).split("-").map(Number);
+    return [parts[0] || 0, parts[1] || 1, parts[2] || 1];
+  }
+
+  function shiftDateKey(dateKey, deltaDays) {
+    const [y, m, d] = parseDateKey(dateKey);
+    const shifted = new Date(Date.UTC(y, m - 1, d + deltaDays));
+    const sy = shifted.getUTCFullYear();
+    const sm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+    const sd = String(shifted.getUTCDate()).padStart(2, "0");
+    return `${sy}-${sm}-${sd}`;
+  }
+
   function getTodayKey() {
     return formatDateKey(new Date());
   }
 
-  function getYesterdayKey() {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    return formatDateKey(d);
+  function getYesterdayKey(refDateKey = getTodayKey()) {
+    return shiftDateKey(refDateKey, -1);
+  }
+
+  function getPuzzleNumberForDate(dateKey) {
+    const [y, m, d] = parseDateKey(dateKey);
+    const utcMs = Date.UTC(y, m - 1, d);
+    const diffDays = Math.round((utcMs - EPOCH_UTC_MS) / 86400000);
+    return Math.max(1, diffDays + 1);
   }
 
   function getPuzzleNumber() {
-    const now = new Date();
-    const todayUtcMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    const diffDays = Math.round((todayUtcMs - EPOCH_UTC_MS) / 86400000);
-    return Math.max(1, diffDays + 1);
+    return getPuzzleNumberForDate(getTodayKey());
   }
 
   // Seeded path generator with Mulberry32 warm-up and max-3-straight guard.
@@ -157,25 +173,48 @@
     return 0;
   }
 
-  function loadDailyCache() {
+  function loadDailyStore() {
     try {
       const raw = localStorage.getItem(STORAGE_DAILY_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.date === getTodayKey()) return parsed.modes || {};
+        if (parsed && parsed.byDate && typeof parsed.byDate === "object") {
+          return parsed.byDate;
+        }
+        // Legacy single-date migration
+        if (parsed && parsed.date && parsed.modes && typeof parsed.modes === "object") {
+          return { [parsed.date]: parsed.modes };
+        }
       }
     } catch (_) {}
     return {};
   }
 
-  function saveDailyModeState(cacheKey, data) {
+  function loadDailyCache(dateKey = getTodayKey()) {
+    const byDate = loadDailyStore();
+    return byDate[dateKey] && typeof byDate[dateKey] === "object" ? byDate[dateKey] : {};
+  }
+
+  function saveDailyModeState(dateKey, cacheKey, data) {
     try {
-      const modes = loadDailyCache();
-      modes[cacheKey] = data;
-      localStorage.setItem(
-        STORAGE_DAILY_KEY,
-        JSON.stringify({ date: getTodayKey(), modes })
-      );
+      const byDate = loadDailyStore();
+      if (!byDate[dateKey] || typeof byDate[dateKey] !== "object") {
+        byDate[dateKey] = {};
+      }
+      byDate[dateKey][cacheKey] = data;
+
+      // Prune to at most the 3 newest date keys, always keeping dateKey & today
+      const todayKey = getTodayKey();
+      const sortedKeys = Object.keys(byDate).sort().reverse();
+      const keep = new Set(sortedKeys.slice(0, 3));
+      keep.add(dateKey);
+      keep.add(todayKey);
+      const pruned = {};
+      for (const k of Object.keys(byDate)) {
+        if (keep.has(k)) pruned[k] = byDate[k];
+      }
+
+      localStorage.setItem(STORAGE_DAILY_KEY, JSON.stringify({ byDate: pruned }));
     } catch (_) {}
   }
 
@@ -203,6 +242,7 @@
     elapsedSec: 0,
     started: false,
     practiceSeed: 0,
+    dailyDate: null,
   };
 
   let gameToken = 0;
@@ -247,6 +287,7 @@
     exitPracticeBtn: document.getElementById("exitPracticeBtn"),
     practiceSizeSelect: document.getElementById("practiceSizeSelect"),
     newBoardBtn: document.getElementById("newBoardBtn"),
+    newDailyInlineBtn: document.getElementById("newDailyInlineBtn"),
     shareInlineBtn: document.getElementById("shareInlineBtn"),
     helpBtn: document.getElementById("helpBtn"),
     themeModeBtn: document.getElementById("themeModeBtn"),
@@ -272,6 +313,7 @@
     winBanner: document.getElementById("winBanner"),
     winSummary: document.getElementById("winSummary"),
     winTodayProgress: document.getElementById("winTodayProgress"),
+    playNewDailyBtn: document.getElementById("playNewDailyBtn"),
     statsModeScope: document.getElementById("statsModeScope"),
     statPlayed: document.getElementById("statPlayed"),
     statStreak: document.getElementById("statStreak"),
@@ -395,6 +437,7 @@
         state.elapsedSec += 1;
         el.hudTime.textContent = formatTime(state.elapsedSec);
         persistIfSeeded();
+        syncNewDailyOffer();
       }
     }, 1000);
   }
@@ -419,6 +462,37 @@
     return state.boardMode === "daily" || state.boardMode === "survivor";
   }
 
+  function isStaleDailyBoard() {
+    return isSeededDaily() && Boolean(state.dailyDate) && state.dailyDate !== getTodayKey();
+  }
+
+  let lastStaleNotifiedDate = null;
+
+  function syncNewDailyOffer() {
+    const stale = isStaleDailyBoard();
+    const todayKey = getTodayKey();
+    const todayNum = getPuzzleNumberForDate(todayKey);
+    const inlineText = `Today's #${todayNum} →`;
+    const modalText = `Play today's #${todayNum} →`;
+    if (el.newDailyInlineBtn) {
+      el.newDailyInlineBtn.classList.toggle("hidden", !stale);
+      if (el.newDailyInlineBtn.textContent !== inlineText) {
+        el.newDailyInlineBtn.textContent = inlineText;
+      }
+    }
+    if (el.playNewDailyBtn) {
+      el.playNewDailyBtn.classList.toggle("hidden", !stale);
+      if (el.playNewDailyBtn.textContent !== modalText) {
+        el.playNewDailyBtn.textContent = modalText;
+      }
+    }
+    if (stale && lastStaleNotifiedDate !== todayKey) {
+      lastStaleNotifiedDate = todayKey;
+      const boardNum = getPuzzleNumberForDate(state.dailyDate);
+      showToast(`Finishing Daily #${boardNum} — today's #${todayNum} is ready.`, 2800);
+    }
+  }
+
   function isRowReachable(row, col) {
     if (col === 0 || isChaosActive()) return true;
     const prevRow = state.path[col - 1];
@@ -426,8 +500,8 @@
   }
 
   function persistIfSeeded() {
-    if (!isSeededDaily()) return;
-    saveDailyModeState(getCacheKey(), {
+    if (!isSeededDaily() || !state.dailyDate) return;
+    saveDailyModeState(state.dailyDate, getCacheKey(), {
       currentCol: state.currentCol,
       bestCol: state.bestCol,
       attempts: state.attempts,
@@ -443,8 +517,8 @@
     });
   }
 
-  function getDailyClearedCount() {
-    const cache = loadDailyCache();
+  function getDailyClearedCount(dateKey = state.dailyDate || getTodayKey()) {
+    const cache = loadDailyCache(dateKey);
     return DAILY_MODE_KEYS.reduce((acc, key) => acc + (cache[key] && cache[key].completed ? 1 : 0), 0);
   }
 
@@ -502,14 +576,14 @@
     state.peeking = false;
     state.started = false;
 
-    const todayKey = getTodayKey();
-    const puzzleNum = getPuzzleNumber();
-
     if (isSeededDaily()) {
-      const seedStr = `stepdle-v2:${todayKey}:${state.boardMode}:${state.ruleMode}`;
+      const dateKey = getTodayKey();
+      state.dailyDate = dateKey;
+      const puzzleNum = getPuzzleNumberForDate(dateKey);
+      const seedStr = `stepdle-v2:${dateKey}:${state.boardMode}:${state.ruleMode}`;
       state.path = generatePath(rows, cols, seedStr);
 
-      const cached = loadDailyCache()[getCacheKey()];
+      const cached = loadDailyCache(dateKey)[getCacheKey()];
       if (cached && Array.isArray(cached.colMisses) && cached.colMisses.length === cols) {
         state.currentCol = cached.currentCol;
         state.bestCol = cached.bestCol;
@@ -535,6 +609,7 @@
           ? `Daily #${puzzleNum}`
           : `Survivor #${puzzleNum}`;
     } else {
+      state.dailyDate = null;
       if (forceNewPractice || state.path.length !== cols) {
         state.practiceSeed = Date.now() + Math.floor(Math.random() * 1e6);
         state.path = generatePath(rows, cols, null, isChaosActive());
@@ -561,6 +636,7 @@
     updateHUD();
     updateTileStates();
     el.shareInlineBtn.classList.toggle("hidden", !state.completed);
+    syncNewDailyOffer();
 
     // Trigger Flash Peek once per board (persisted so reload cannot replay it)
     if (state.ruleMode === "flash" && !state.completed) {
@@ -721,12 +797,13 @@
     return el.grid.querySelector(`.tile[data-row="${row}"][data-col="${col}"]`);
   }
 
-  function updateHUD() {
+  function updateHUD(overrideCol = null) {
     const isDeduction = state.ruleMode === "deduction";
     el.hudRunsItem.classList.toggle("hidden", isDeduction);
     el.hud.classList.toggle("no-runs", isDeduction);
 
-    const displayStep = state.completed ? state.cols : state.currentCol + 1;
+    const activeCol = overrideCol !== null ? overrideCol : state.currentCol;
+    const displayStep = state.completed ? state.cols : activeCol + 1;
     el.hudStep.textContent = `${displayStep} / ${state.cols}`;
     el.hudBest.textContent = `${state.bestCol} / ${state.cols}`;
     el.hudAttempts.textContent = String(state.attempts);
@@ -876,14 +953,19 @@
       return;
     }
 
-    // Classic & Flash Peek: reset to Step 1
+    // Classic & Flash Peek: commit miss + reset immediately before animation
+    const failedCol = state.currentCol;
+    state.currentCol = 0;
+    state.attempts += 1;
     state.locked = true;
+    persistIfSeeded();
+
     if (tile) {
       tile.classList.remove("is-active");
       tile.classList.add("is-wrong");
       tile.textContent = "✕";
     }
-    updateHUD();
+    updateHUD(failedCol);
 
     const resetMsg =
       col === 0 && !isMemorySlip
@@ -898,20 +980,17 @@
     showToast(resetMsg, 1400);
 
     scheduleTimeout(() => {
-      for (let c = 0; c < state.currentCol; c++) {
+      for (let c = 0; c < failedCol; c++) {
         const safeTile = getTileEl(state.path[c], c);
         if (safeTile) safeTile.classList.add("is-resetting");
       }
 
       scheduleTimeout(() => {
-        state.currentCol = 0;
-        state.attempts += 1;
         state.locked = false;
         el.grid.querySelectorAll(".is-resetting").forEach((t) => t.classList.remove("is-resetting"));
         updateHUD();
         updateTileStates();
         scrollToMobileBottom(false);
-        persistIfSeeded();
       }, 220);
     }, 520);
   }
@@ -923,6 +1002,7 @@
     updateTileStates();
     persistIfSeeded();
     el.shareInlineBtn.classList.remove("hidden");
+    syncNewDailyOffer();
 
     recordWinStats();
 
@@ -947,12 +1027,12 @@
     stats.played += 1;
 
     if (state.boardMode === "daily") {
-      const today = getTodayKey();
-      if (stats.lastDailyDate !== today) {
-        const yKey = getYesterdayKey();
-        stats.dailyStreak = stats.lastDailyDate === yKey ? stats.dailyStreak + 1 : 1;
+      const winDate = state.dailyDate || getTodayKey();
+      if (!stats.lastDailyDate || winDate > stats.lastDailyDate) {
+        const prevDay = shiftDateKey(winDate, -1);
+        stats.dailyStreak = stats.lastDailyDate === prevDay ? stats.dailyStreak + 1 : 1;
         stats.maxStreak = Math.max(stats.maxStreak, stats.dailyStreak);
-        stats.lastDailyDate = today;
+        stats.lastDailyDate = winDate;
       }
     }
 
@@ -977,7 +1057,8 @@
 
   // --- Share Card ---
   function buildShareText() {
-    const puzzleNum = getPuzzleNumber();
+    const dateKey = state.dailyDate || getTodayKey();
+    const puzzleNum = getPuzzleNumberForDate(dateKey);
     const header =
       state.boardMode === "practice"
         ? isChaosActive()
@@ -1008,9 +1089,10 @@
 
     let text = `${header}\n${modeLine}\n\n${gridLines.join("\n")}`;
     if (isSeededDaily()) {
-      const cleared = getDailyClearedCount();
+      const cleared = getDailyClearedCount(dateKey);
       if (cleared >= 2) {
-        text += `\n\nToday: ${cleared}/6 dailies`;
+        const dayLabel = dateKey === getTodayKey() ? "Today" : `Day #${puzzleNum}`;
+        text += `\n\n${dayLabel}: ${cleared}/6 dailies`;
       }
     }
     text += "\nmehmetemreak.github.io/stepdle";
@@ -1129,7 +1211,10 @@
         el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${slipText} · ${formatTime(state.elapsedSec)}`;
       }
       if (isSeededDaily()) {
-        el.winTodayProgress.textContent = `Today: ${getDailyClearedCount()}/6 dailies`;
+        const dateKey = state.dailyDate || getTodayKey();
+        const puzzleNum = getPuzzleNumberForDate(dateKey);
+        const dayLabel = dateKey === getTodayKey() ? "Today" : `Day #${puzzleNum}`;
+        el.winTodayProgress.textContent = `${dayLabel}: ${getDailyClearedCount(dateKey)}/6 dailies`;
         el.winTodayProgress.classList.remove("hidden");
       } else {
         el.winTodayProgress.classList.add("hidden");
@@ -1141,6 +1226,7 @@
       el.shareSection.classList.add("hidden");
     }
 
+    syncNewDailyOffer();
     openModal(el.statsModal);
   }
 
@@ -1216,6 +1302,22 @@
 
   el.newBoardBtn.addEventListener("click", () => initGame(true));
 
+  if (el.newDailyInlineBtn) {
+    el.newDailyInlineBtn.addEventListener("click", () => initGame(false));
+  }
+  if (el.playNewDailyBtn) {
+    el.playNewDailyBtn.addEventListener("click", () => {
+      closeModal(el.statsModal);
+      initGame(false);
+    });
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncNewDailyOffer();
+  });
+  window.addEventListener("focus", syncNewDailyOffer);
+  setInterval(syncNewDailyOffer, 60000);
+
   el.sheetNewBoardBtn.addEventListener("click", () => {
     closeModal(el.modeSheet);
     initGame(true);
@@ -1288,9 +1390,22 @@
     }
 
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.repeat) return;
 
+    const target = e.target;
+    if (
+      target &&
+      (target.isContentEditable ||
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT")
+    ) {
+      return;
+    }
+
+    if (!/^[1-9]$/.test(e.key)) return;
     const num = Number(e.key);
-    if (Number.isInteger(num) && num >= 1 && num <= state.rows) {
+    if (num >= 1 && num <= state.rows) {
       handleTilePick(num - 1, state.currentCol);
     }
   });
@@ -1377,4 +1492,17 @@
       openModal(el.helpModal);
     }
   } catch (_) {}
+
+  if (window.__TIPTOE_ENABLE_TEST_API__) {
+    window.__tiptoeTest = {
+      generatePath,
+      getPuzzleNumberForDate,
+      shiftDateKey,
+      getTodayKey,
+      getEffectiveStreak,
+      buildShareText,
+      syncNewDailyOffer,
+      getState: () => ({ ...state, path: [...state.path], colMisses: [...state.colMisses], colSlips: [...state.colSlips] }),
+    };
+  }
 })();

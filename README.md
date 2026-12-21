@@ -12,7 +12,7 @@ A daily memory-path browser puzzle. Find the safe tile on every step, then do it
 - **Classic:** Hitting a wrong tile hides the board and sends you back to Step 1 to replay your discovered path from memory.
 - **Peek:** One-time preview of the safe path at the start (`max(2.5s, steps × 0.2s)` with a 2-second get-ready countdown), followed by Classic reset rules.
 - **Deduction:** Wrong tiles stay marked without resetting your position.
-- **Memory Slips vs. Discovery Luck:** The HUD, stats, and share card headline **Slips**—counting only memory errors (missing a step you already solved, or stepping on a tile you already saw was wrong)—so recall skill is scored cleanly apart from discovery luck.
+- **Memory Slips vs. Discovery Luck:** The HUD, stats, and share card headline **Slips**—counting only memory errors (missing a step you already solved, stepping on a tile you already saw was wrong, or any miss in Peek)—so recall skill is scored cleanly apart from discovery luck.
 
 ## Modes
 - **Daily (5×12):** Deterministic daily path seeded by date, with streak tracking and a spoiler-free emoji share card.

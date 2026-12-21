@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tiptoe Unit 1 Regression Tests</title>
+  <style>
+    body { font-family: ui-monospace, Menlo, Consolas, monospace; padding: 16px; }
+    .pass { color: #166534; }
+    .fail { color: #991b1b; }
+    iframe { position: fixed; left: -9999px; top: 0; width: 1024px; height: 768px; border: 0; }
+  </style>
+</head>
+<body>
+  <h1>Tiptoe Regression Tests</h1>
+  <ul id="summary"></ul>
+  <pre id="test-json"></pre>
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_STATS_KEY = "stepdle_stats_v3";
+      const STORAGE_DAILY_KEY = "stepdle_daily_state_v4";
+      const STORAGE_SEEN_HELP_KEY = "stepdle_seen_help_v1";
+
+      let cachedHtml = null;
+      const baseHref = new URL("../", window.location.href).href;
+
+      function assert(cond, msg) {
+        if (!cond) throw new Error(msg || "Assertion failed");
+      }
+
+      function assertEq(actual, expected, msg) {
+        if (actual !== expected) {
+          throw new Error(`${msg}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        }
+      }
+
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      async function waitUnlocked(g, timeoutMs = 2500) {
+        const start = Date.now();
+        while (g.api.getState().locked) {
+          if (Date.now() - start > timeoutMs) {
+            throw new Error(`Timed out waiting for board unlock after ${timeoutMs}ms`);
+          }
+          await sleep(25);
+        }
+      }
+
+      async function getStrippedHtml() {
+        if (cachedHtml) return cachedHtml;
+        const res = await fetch("../index.html", { cache: "no-store" });
+        if (!res.ok) throw new Error(`Failed to fetch ../index.html: ${res.status}`);
+        let html = await res.text();
+        html = html.replace(/<link[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*/gi, "");
+        cachedHtml = html;
+        return html;
+      }
+
+      function makeBootScript(initialClock) {
+        const args = initialClock ? JSON.stringify(initialClock) : "null";
+        return `<script>
+          (function () {
+            var RealDate = Date;
+            var mockMs = null;
+            window.__setMockNow = function (y, m, d, hh, mm, ss) {
+              mockMs = new RealDate(y, m - 1, d, hh || 0, mm || 0, ss || 0, 0).getTime();
+            };
+            window.__resetMockNow = function () {
+              mockMs = null;
+            };
+            function FakeDate() {
+              if (!(this instanceof FakeDate)) {
+                return new RealDate(mockMs !== null ? mockMs : RealDate.now()).toString();
+              }
+              if (arguments.length === 0) {
+                return new RealDate(mockMs !== null ? mockMs : RealDate.now());
+              }
+              var a = arguments;
+              switch (a.length) {
+                case 1: return new RealDate(a[0]);
+                case 2: return new RealDate(a[0], a[1]);
+                case 3: return new RealDate(a[0], a[1], a[2]);
+                case 4: return new RealDate(a[0], a[1], a[2], a[3]);
+                case 5: return new RealDate(a[0], a[1], a[2], a[3], a[4]);
+                case 6: return new RealDate(a[0], a[1], a[2], a[3], a[4], a[5]);
+                default: return new RealDate(a[0], a[1], a[2], a[3], a[4], a[5], a[6]);
+              }
+            }
+            FakeDate.prototype = RealDate.prototype;
+            Object.setPrototypeOf(FakeDate, RealDate);
+            FakeDate.now = function () { return mockMs !== null ? mockMs : RealDate.now(); };
+            FakeDate.UTC = RealDate.UTC;
+            FakeDate.parse = RealDate.parse;
+            window.Date = FakeDate;
+            window.__TIPTOE_ENABLE_TEST_API__ = true;
+            var init = ${args};
+            if (init) {
+              window.__setMockNow(init[0], init[1], init[2], init[3], init[4], init[5]);
+            }
+          })();
+        <\/script>`;
+      }
+
+      async function mountGame({ clock = null, storage = {}, clearStorage = true } = {}) {
+        if (clearStorage) localStorage.clear();
+        localStorage.setItem(STORAGE_SEEN_HELP_KEY, "1");
+        for (const [k, v] of Object.entries(storage)) {
+          localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
+        }
+
+        const rawHtml = await getStrippedHtml();
+        const injection = `<base href="${baseHref}">\n${makeBootScript(clock)}\n`;
+        const srcdoc = rawHtml.replace(/<head([^>]*)>/i, `<head$1>\n${injection}`);
+
+        const iframe = document.createElement("iframe");
+        const loaded = new Promise((resolve, reject) => {
+          iframe.addEventListener("load", () => resolve(), { once: true });
+          iframe.addEventListener("error", (e) => reject(e), { once: true });
+        });
+        iframe.srcdoc = srcdoc;
+        document.body.appendChild(iframe);
+        await loaded;
+
+        const win = iframe.contentWindow;
+        const doc = iframe.contentDocument;
+        assert(win && win.__tiptoeTest, "Test API did not initialize in iframe");
+
+        return {
+          iframe,
+          win,
+          doc,
+          api: win.__tiptoeTest,
+          clickTile(row, col) {
+            const tile = doc.querySelector(`.tile[data-row="${row}"][data-col="${col}"]`);
+            assert(tile, `Tile (${row},${col}) not found`);
+            tile.click();
+          },
+          wrongRows(col) {
+            const s = win.__tiptoeTest.getState();
+            const safe = s.path[col];
+            const prev = col > 0 ? s.path[col - 1] : null;
+            const out = [];
+            for (let r = 0; r < s.rows; r++) {
+              if (r === safe) continue;
+              if (prev !== null && Math.abs(r - prev) > 1) continue;
+              out.push(r);
+            }
+            return out;
+          },
+          wrongRow(col, exclude = []) {
+            const candidates = this.wrongRows(col).filter((r) => !exclude.includes(r));
+            assert(candidates.length > 0, `No reachable wrong row found for col ${col}`);
+            return candidates[0];
+          },
+          destroy() {
+            iframe.remove();
+          },
+        };
+      }
+
+      const tests = [
+        {
+          name: "P1: Midnight rollover pins board, share card, save key, and streak to start date",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 23, 59, 0] });
+            let oldNum, newNum;
+            try {
+              const s0 = g.api.getState();
+              oldNum = g.api.getPuzzleNumberForDate("2026-12-22");
+              newNum = g.api.getPuzzleNumberForDate("2026-12-23");
+              assertEq(s0.dailyDate, "2026-12-22", "initial dailyDate");
+              assertEq(g.doc.getElementById("puzzleBadge").textContent, `Daily #${oldNum}`, "initial badge");
+
+              // Cross midnight before finishing
+              g.win.__setMockNow(2026, 12, 23, 0, 1, 0);
+              for (let c = 0; c < s0.cols; c++) g.clickTile(s0.path[c], c);
+
+              const share = g.api.buildShareText();
+              assert(share.includes(`Daily #${oldNum}`), `share should be Daily #${oldNum}, got:\n${share}`);
+              assert(!share.includes(`Daily #${newNum}`), `share must not claim Daily #${newNum}`);
+
+              const store = JSON.parse(localStorage.getItem(STORAGE_DAILY_KEY) || "{}");
+              assert(store.byDate && store.byDate["2026-12-22"], "saved under 2026-12-22");
+              assert(store.byDate["2026-12-22"]["daily:classic"].completed === true, "2026-12-22 completed");
+              assert(!store.byDate["2026-12-23"], "2026-12-23 must remain untouched");
+
+              const stats = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY) || "{}");
+              assertEq(stats.lastDailyDate, "2026-12-22", "streak date pinned to start date");
+
+              assert(!g.doc.getElementById("newDailyInlineBtn").classList.contains("hidden"), "inline new-daily button shown");
+              assert(!g.doc.getElementById("playNewDailyBtn").classList.contains("hidden"), "modal new-daily button shown");
+              assert(g.doc.getElementById("newDailyInlineBtn").textContent.includes(`#${newNum}`), `offers #${newNum}`);
+            } finally {
+              g.destroy();
+            }
+
+            const g2 = await mountGame({ clock: [2026, 12, 23, 0, 2, 0], clearStorage: false });
+            try {
+              const s2 = g2.api.getState();
+              assertEq(s2.dailyDate, "2026-12-23", "new day dailyDate");
+              assertEq(s2.completed, false, "new daily must be unsolved");
+              assertEq(s2.currentCol, 0, "new daily starts at step 1");
+              assertEq(g2.doc.getElementById("puzzleBadge").textContent, `Daily #${newNum}`, "badge is new daily");
+            } finally {
+              g2.destroy();
+            }
+          },
+        },
+        {
+          name: "P1: Mid-game rollover offers new daily and preserves old board + Day #N label",
+          async run() {
+            const g = await mountGame({
+              clock: [2026, 12, 22, 23, 59, 0],
+              storage: {
+                [STORAGE_DAILY_KEY]: {
+                  byDate: {
+                    "2026-12-22": {
+                      "daily:deduction": {
+                        currentCol: 12,
+                        bestCol: 12,
+                        attempts: 1,
+                        mistakes: 0,
+                        slips: 0,
+                        colMisses: new Array(12).fill(0),
+                        colSlips: new Array(12).fill(0),
+                        triedWrong: {},
+                        eliminated: {},
+                        peeked: false,
+                        completed: true,
+                        elapsedSec: 20,
+                      },
+                    },
+                  },
+                },
+              },
+            });
+            try {
+              const oldNum = g.api.getPuzzleNumberForDate("2026-12-22");
+              const newNum = g.api.getPuzzleNumberForDate("2026-12-23");
+              const s = g.api.getState();
+              g.clickTile(s.path[0], 0);
+              g.win.__setMockNow(2026, 12, 23, 0, 1, 0);
+              g.api.syncNewDailyOffer();
+
+              const btn = g.doc.getElementById("newDailyInlineBtn");
+              assert(!btn.classList.contains("hidden"), "inline offer shown mid-game");
+              assert(btn.textContent.includes(`#${newNum}`), "offer targets new puzzle number");
+
+              // Finish old board to verify Day #N: 2/6 dailies label in share text & modal
+              for (let c = 1; c < s.cols; c++) g.clickTile(s.path[c], c);
+              const share = g.api.buildShareText();
+              assert(share.includes(`Day #${oldNum}: 2/6 dailies`), `expected Day #${oldNum}: 2/6 dailies in:\n${share}`);
+
+              // Click offer to jump into today's untouched board
+              btn.click();
+              const sNew = g.api.getState();
+              assertEq(sNew.dailyDate, "2026-12-23", "switched to today's board");
+              assertEq(sNew.currentCol, 0, "new board starts at step 1");
+
+              const store = JSON.parse(localStorage.getItem(STORAGE_DAILY_KEY));
+              assert(store.byDate["2026-12-22"]["daily:classic"].completed === true, "old board remains saved");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Storage: Legacy {date, modes} migrates and pruning keeps newest 3 + active/today",
+          async run() {
+            const legacy = {
+              date: "2026-12-22",
+              modes: {
+                "daily:classic": {
+                  currentCol: 3,
+                  bestCol: 3,
+                  attempts: 1,
+                  mistakes: 0,
+                  slips: 0,
+                  colMisses: new Array(12).fill(0),
+                  colSlips: new Array(12).fill(0),
+                  triedWrong: {},
+                  eliminated: {},
+                  peeked: false,
+                  completed: false,
+                  elapsedSec: 15,
+                },
+              },
+            };
+            const g1 = await mountGame({
+              clock: [2026, 12, 22, 10, 0, 0],
+              storage: { [STORAGE_DAILY_KEY]: legacy },
+            });
+            try {
+              assertEq(g1.api.getState().currentCol, 3, "migrated legacy currentCol");
+              const p = g1.api.getState().path;
+              g1.clickTile(p[3], 3);
+              const store = JSON.parse(localStorage.getItem(STORAGE_DAILY_KEY));
+              assert(store.byDate && store.byDate["2026-12-22"], "written in byDate schema");
+              assertEq(store.byDate["2026-12-22"]["daily:classic"].currentCol, 4, "progressed migrated state");
+            } finally {
+              g1.destroy();
+            }
+
+            // Pruning: seed 5 dates, start on 2026-12-18 (oldest), move clock to 2026-12-23, save -> keep 3 newest + active + today
+            const five = { byDate: {} };
+            ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"].forEach((d) => {
+              five.byDate[d] = { "daily:classic": { currentCol: 1, bestCol: 1, attempts: 1, mistakes: 0, slips: 0, colMisses: new Array(12).fill(0), colSlips: new Array(12).fill(0), triedWrong: {}, eliminated: {}, peeked: false, completed: false, elapsedSec: 1 } };
+            });
+            const g2 = await mountGame({
+              clock: [2026, 12, 18, 12, 0, 0],
+              storage: { [STORAGE_DAILY_KEY]: five },
+            });
+            try {
+              g2.win.__setMockNow(2026, 12, 23, 0, 5, 0);
+              const s = g2.api.getState();
+              g2.clickTile(s.path[1], 1);
+              const store = JSON.parse(localStorage.getItem(STORAGE_DAILY_KEY));
+              const keys = Object.keys(store.byDate).sort();
+              assert(keys.includes("2026-12-18"), "active pinned date kept");
+              assert(keys.includes("2026-12-22"), "newest kept");
+              assert(keys.includes("2026-12-21"), "2nd newest kept");
+              assert(keys.includes("2026-12-20"), "3rd newest kept");
+              assert(!keys.includes("2026-12-19"), "pruned stale unpinned 2026-12-19");
+            } finally {
+              g2.destroy();
+            }
+          },
+        },
+        {
+          name: "P2: Wrong tile commits slip/reset immediately and survives mid-animation mode switch",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              const path = g.api.getState().path;
+              g.clickTile(path[0], 0);
+              g.clickTile(g.wrongRow(1), 1);
+              await waitUnlocked(g);
+
+              // At col 0 with bestCol = 1: wrong tile MUST be a slip & persist immediately
+              g.clickTile(g.wrongRow(0), 0);
+              const mid = g.api.getState();
+              assertEq(mid.locked, true, "locked during animation");
+              assertEq(mid.slips, 1, "slip recorded immediately");
+              assertEq(mid.attempts, 3, "attempts incremented immediately");
+              assertEq(mid.currentCol, 0, "currentCol reset immediately");
+
+              const store = JSON.parse(localStorage.getItem(STORAGE_DAILY_KEY) || "{}");
+              const saved = store.byDate["2026-12-22"]["daily:classic"];
+              assertEq(saved.slips, 1, "persisted slips immediately");
+              assertEq(saved.attempts, 3, "persisted attempts immediately");
+              assertEq(saved.currentCol, 0, "persisted currentCol immediately");
+
+              // Switch modes mid-animation -> new mode must be unlocked and old mode remains reset
+              g.doc.querySelector('#ruleModeGroup [data-rule="deduction"]').click();
+              assertEq(g.api.getState().locked, false, "switched mode is unlocked");
+              g.doc.querySelector('#ruleModeGroup [data-rule="classic"]').click();
+              assertEq(g.api.getState().slips, 1, "classic keeps slips after mid-animation switch");
+              assertEq(g.api.getState().currentCol, 0, "classic stays at step 1");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "P2: Held key repeat ignored and form controls isolate number keys",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              const safeKey = String(g.api.getState().path[0] + 1);
+              const wrongKey = String(g.wrongRow(0) + 1);
+
+              // Real press + 5 repeats of same key: only 1 action executes
+              g.doc.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: safeKey, repeat: false, bubbles: true }));
+              for (let i = 0; i < 5; i++) {
+                g.doc.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: safeKey, repeat: true, bubbles: true }));
+              }
+              assertEq(g.api.getState().currentCol, 1, "real press + repeats moved exactly 1 step");
+              assertEq(g.api.getState().slips, 0, "repeats caused zero slips");
+
+              // Modifier, 0, and out-of-range keys ignored
+              g.doc.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: wrongKey, ctrlKey: true, bubbles: true }));
+              g.doc.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: "0", bubbles: true }));
+              g.doc.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: "9", bubbles: true }));
+              assertEq(g.api.getState().currentCol, 1, "ctrl/0/9 ignored");
+
+              // Form control isolation: <select>, <input>, <textarea>, contentEditable
+              g.doc.getElementById("enterPracticeBtn").click();
+              const practiceSafeKey = String(g.api.getState().path[0] + 1);
+              const sel = g.doc.getElementById("practiceSizeSelect");
+              sel.focus();
+              sel.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: practiceSafeKey, bubbles: true }));
+              assertEq(g.api.getState().currentCol, 0, "key inside <select> ignored");
+
+              for (const tag of ["input", "textarea"]) {
+                const ctrl = g.doc.createElement(tag);
+                g.doc.body.appendChild(ctrl);
+                ctrl.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: practiceSafeKey, bubbles: true }));
+                ctrl.remove();
+              }
+              const editable = g.doc.createElement("div");
+              editable.contentEditable = "true";
+              g.doc.body.appendChild(editable);
+              editable.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: practiceSafeKey, bubbles: true }));
+              editable.remove();
+              assertEq(g.api.getState().currentCol, 0, "keys inside input/textarea/contentEditable ignored");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Canonical Slip Rules (Option 1): Classic, Peek, and Deduction",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              const w0 = g.wrongRow(0);
+              g.clickTile(w0, 0);
+              assertEq(g.api.getState().mistakes, 1, "classic discovery miss increments mistakes");
+              assertEq(g.api.getState().slips, 0, "classic discovery miss is not a slip");
+              await waitUnlocked(g);
+
+              g.clickTile(w0, 0);
+              assertEq(g.api.getState().mistakes, 2, "classic repeat wrong increments mistakes");
+              assertEq(g.api.getState().slips, 1, "classic repeat wrong is a slip");
+              await waitUnlocked(g);
+
+              const p = g.api.getState().path;
+              g.clickTile(p[0], 0);
+              g.clickTile(g.wrongRow(1), 1);
+              await waitUnlocked(g);
+
+              g.clickTile(g.wrongRow(0, [w0]), 0);
+              assertEq(g.api.getState().slips, 2, "classic miss on solved step is a slip");
+            } finally {
+              g.destroy();
+            }
+
+            const seededDaily = {
+              byDate: {
+                "2026-12-22": {
+                  "daily:flash": {
+                    currentCol: 0,
+                    bestCol: 0,
+                    attempts: 1,
+                    mistakes: 0,
+                    slips: 0,
+                    colMisses: new Array(12).fill(0),
+                    colSlips: new Array(12).fill(0),
+                    triedWrong: {},
+                    eliminated: {},
+                    peeked: true,
+                    completed: false,
+                    elapsedSec: 0,
+                  },
+                },
+              },
+            };
+            const gPeek = await mountGame({
+              clock: [2026, 12, 22, 12, 5, 0],
+              storage: { [STORAGE_DAILY_KEY]: seededDaily },
+            });
+            try {
+              gPeek.doc.querySelector('#ruleModeGroup [data-rule="flash"]').click();
+              gPeek.clickTile(gPeek.wrongRow(0), 0);
+              assertEq(gPeek.api.getState().slips, 1, "peek wrong tile is immediately a slip");
+            } finally {
+              gPeek.destroy();
+            }
+
+            const gDed = await mountGame({ clock: [2026, 12, 22, 12, 10, 0] });
+            try {
+              gDed.doc.querySelector('#ruleModeGroup [data-rule="deduction"]').click();
+              const w = gDed.wrongRow(0);
+              gDed.clickTile(w, 0);
+              gDed.clickTile(w, 0);
+              assertEq(gDed.api.getState().mistakes, 1, "deduction eliminates once");
+              assertEq(gDed.api.getState().slips, 0, "deduction never counts slip on eliminated click");
+            } finally {
+              gDed.destroy();
+            }
+          },
+        },
+        {
+          name: "Share card: color precedence (red > orange > yellow > green) and summary line",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 13, 0, 0] });
+            try {
+              const p = g.api.getState().path;
+              const clearTo = (col) => {
+                for (let c = 0; c < col; c++) g.clickTile(p[c], c);
+              };
+
+              // Find three distinct columns with >= 2 reachable wrong rows for yellow, orange, red
+              const colsWithTwo = [];
+              for (let c = 1; c < p.length - 1; c++) {
+                if (g.wrongRows(c).length >= 2) colsWithTwo.push(c);
+              }
+              assert(colsWithTwo.length >= 3, "need 3 columns with >=2 reachable wrong rows");
+              const [cYellow, cOrange, cRed] = colsWithTwo;
+
+              // 1 discovery miss -> yellow
+              clearTo(cYellow);
+              g.clickTile(g.wrongRows(cYellow)[0], cYellow);
+              await waitUnlocked(g);
+
+              // 2 distinct discovery misses -> orange
+              const [oA, oB] = g.wrongRows(cOrange);
+              clearTo(cOrange);
+              g.clickTile(oA, cOrange);
+              await waitUnlocked(g);
+              clearTo(cOrange);
+              g.clickTile(oB, cOrange);
+              await waitUnlocked(g);
+
+              // 1 discovery miss + 1 repeat wrong slip -> red (overrides orange)
+              const rA = g.wrongRows(cRed)[0];
+              clearTo(cRed);
+              g.clickTile(rA, cRed);
+              await waitUnlocked(g);
+              clearTo(cRed);
+              g.clickTile(rA, cRed);
+              await waitUnlocked(g);
+
+              clearTo(p.length);
+
+              const share = g.api.buildShareText();
+              const expected = Array.from({ length: p.length }, (_, c) => {
+                if (c === cRed) return "🟥";
+                if (c === cOrange) return "🟧";
+                if (c === cYellow) return "🟨";
+                return "🟩";
+              }).join("");
+              assert(share.includes(expected), `expected strip ${expected} in:\n${share}`);
+              assert(/Classic · 6 runs · 1 slip · \d{2}:\d{2}/.test(share), `summary line mismatch in:\n${share}`);
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Path invariants & date math across year-end, leap day, and DST boundaries",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 14, 0, 0] });
+            try {
+              assertEq(g.api.shiftDateKey("2026-12-31", 1), "2027-01-01", "year rollover forward");
+              assertEq(g.api.shiftDateKey("2027-01-01", -1), "2026-12-31", "year rollover backward");
+              assertEq(g.api.shiftDateKey("2028-02-28", 1), "2028-02-29", "leap day forward");
+              assertEq(g.api.shiftDateKey("2028-02-29", 1), "2028-03-01", "leap day to March");
+              assertEq(
+                g.api.getPuzzleNumberForDate("2027-11-08") - g.api.getPuzzleNumberForDate("2027-11-07"),
+                1,
+                "DST fall-back step is 1"
+              );
+
+              const configs = [
+                { rows: 5, cols: 12, mode: "daily" },
+                { rows: 6, cols: 20, mode: "survivor" },
+              ];
+              let dateKey = "2026-12-21";
+              for (let i = 0; i < 50; i++) {
+                for (const cfg of configs) {
+                  const seed = `stepdle-v2:${dateKey}:${cfg.mode}:classic`;
+                  const p1 = g.api.generatePath(cfg.rows, cfg.cols, seed, false);
+                  const p2 = g.api.generatePath(cfg.rows, cfg.cols, seed, false);
+                  assertEq(JSON.stringify(p1), JSON.stringify(p2), `determinism ${seed}`);
+                  assertEq(p1.length, cfg.cols, "path length");
+
+                  let runLen = 1;
+                  for (let c = 0; c < p1.length; c++) {
+                    assert(p1[c] >= 0 && p1[c] < cfg.rows, `row bounds ${p1[c]}`);
+                    if (c > 0) {
+                      assert(Math.abs(p1[c] - p1[c - 1]) <= 1, `±1 violation at ${seed} col ${c}`);
+                      runLen = p1[c] === p1[c - 1] ? runLen + 1 : 1;
+                      assert(runLen <= 3, `>3 straight at ${seed} col ${c}`);
+                    }
+                  }
+                }
+                const pf = g.api.generatePath(5, 12, `chaos:${dateKey}`, true);
+                assertEq(pf.length, 12, "chaos length");
+                assert(pf.every((r) => r >= 0 && r < 5), "chaos bounds");
+                dateKey = g.api.shiftDateKey(dateKey, 1);
+              }
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Streak & rollover: same-day second mode & Survivor ignore streak, no rollback, resets on gap",
+          async run() {
+            // Case A: won 2026-12-21 (streak 1), finish 2026-12-22 at 00:01 -> streak 2
+            const gA = await mountGame({
+              clock: [2026, 12, 22, 23, 59, 0],
+              storage: {
+                [STORAGE_STATS_KEY]: { played: 1, dailyStreak: 1, maxStreak: 1, lastDailyDate: "2026-12-21", bestByMode: {} },
+              },
+            });
+            try {
+              gA.win.__setMockNow(2026, 12, 23, 0, 1, 0);
+              const p = gA.api.getState().path;
+              for (let c = 0; c < p.length; c++) gA.clickTile(p[c], c);
+              let stats = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY));
+              assertEq(stats.dailyStreak, 2, "consecutive rollover streak");
+              assertEq(stats.lastDailyDate, "2026-12-22", "lastDailyDate stays 2026-12-22");
+              assertEq(gA.api.getEffectiveStreak(stats), 2, "effective streak stays 2 on 2026-12-23");
+
+              // Second daily mode on same date (2026-12-22) must not bump streak
+              gA.win.__setMockNow(2026, 12, 22, 23, 59, 30);
+              gA.doc.querySelector('#ruleModeGroup [data-rule="deduction"]').click();
+              const pd = gA.api.getState().path;
+              for (let c = 0; c < pd.length; c++) gA.clickTile(pd[c], c);
+              stats = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY));
+              assertEq(stats.dailyStreak, 2, "same-day second mode leaves streak unchanged");
+
+              // Survivor win must not bump streak
+              gA.doc.querySelector('#boardModeGroup [data-board="survivor"]').click();
+              const ps = gA.api.getState().path;
+              for (let c = 0; c < ps.length; c++) gA.clickTile(ps[c], c);
+              stats = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY));
+              assertEq(stats.dailyStreak, 2, "survivor win leaves streak unchanged");
+            } finally {
+              gA.destroy();
+            }
+
+            // Case B: finishing yesterday AFTER today already won must NOT roll lastDailyDate backward
+            const gB = await mountGame({
+              clock: [2026, 12, 22, 23, 59, 0],
+              storage: {
+                [STORAGE_STATS_KEY]: { played: 3, dailyStreak: 3, maxStreak: 3, lastDailyDate: "2026-12-23", bestByMode: {} },
+              },
+            });
+            try {
+              gB.win.__setMockNow(2026, 12, 23, 0, 1, 0);
+              const p = gB.api.getState().path;
+              for (let c = 0; c < p.length; c++) gB.clickTile(p[c], c);
+              const stats = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY));
+              assertEq(stats.lastDailyDate, "2026-12-23", "lastDailyDate not rolled back");
+              assertEq(stats.dailyStreak, 3, "streak unchanged");
+            } finally {
+              gB.destroy();
+            }
+
+            // Case C: 2-day gap yields effective streak 0 and resets to 1 on win
+            const gC = await mountGame({
+              clock: [2026, 12, 25, 12, 0, 0],
+              storage: {
+                [STORAGE_STATS_KEY]: { played: 4, dailyStreak: 4, maxStreak: 4, lastDailyDate: "2026-12-22", bestByMode: {} },
+              },
+            });
+            try {
+              const before = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY));
+              assertEq(gC.api.getEffectiveStreak(before), 0, "effective streak 0 after gap");
+              const p = gC.api.getState().path;
+              for (let c = 0; c < p.length; c++) gC.clickTile(p[c], c);
+              const after = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY));
+              assertEq(after.dailyStreak, 1, "streak resets to 1 after gap");
+              assertEq(after.maxStreak, 4, "maxStreak preserved");
+            } finally {
+              gC.destroy();
+            }
+          },
+        },
+        {
+          name: "Two-tab save merge preserves other modes written externally",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 15, 0, 0] });
+            try {
+              const p = g.api.getState().path;
+              g.clickTile(p[0], 0);
+
+              const store = JSON.parse(localStorage.getItem(STORAGE_DAILY_KEY) || "{}");
+              store.byDate["2026-12-22"]["daily:deduction"] = {
+                currentCol: 4,
+                bestCol: 4,
+                attempts: 1,
+                mistakes: 1,
+                slips: 0,
+                colMisses: new Array(12).fill(0),
+                colSlips: new Array(12).fill(0),
+                triedWrong: {},
+                eliminated: { "0,0": true },
+                peeked: false,
+                completed: false,
+                elapsedSec: 12,
+              };
+              localStorage.setItem(STORAGE_DAILY_KEY, JSON.stringify(store));
+
+              g.clickTile(p[1], 1);
+
+              const finalStore = JSON.parse(localStorage.getItem(STORAGE_DAILY_KEY) || "{}");
+              const day = finalStore.byDate["2026-12-22"];
+              assert(day["daily:classic"] && day["daily:classic"].currentCol === 2, "Tab A progress saved");
+              assert(day["daily:deduction"] && day["daily:deduction"].currentCol === 4, "Tab B progress preserved");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+      ];
+
+      function writeProgress(results, passed, failed, complete) {
+        const payload = { passed, failed, total: tests.length, complete, results };
+        document.getElementById("test-json").textContent = JSON.stringify(payload, null, 2);
+      }
+
+      async function runAll() {
+        const results = [];
+        const ul = document.getElementById("summary");
+        let passed = 0;
+        let failed = 0;
+        writeProgress(results, passed, failed, false);
+
+        for (const t of tests) {
+          let ok = false;
+          let error = null;
+          try {
+            await t.run();
+            ok = true;
+            passed += 1;
+          } catch (err) {
+            error = err && err.stack ? err.message : String(err);
+            failed += 1;
+          }
+          results.push({ name: t.name, ok, error });
+          const li = document.createElement("li");
+          li.className = ok ? "pass" : "fail";
+          li.textContent = `${ok ? "PASS" : "FAIL"}: ${t.name}${error ? " — " + error : ""}`;
+          ul.appendChild(li);
+          writeProgress(results, passed, failed, false);
+        }
+
+        writeProgress(results, passed, failed, true);
+        document.documentElement.dataset.testsDone = "1";
+      }
+
+      runAll().catch((err) => {
+        document.getElementById("test-json").textContent = JSON.stringify(
+          { passed: 0, failed: 1, total: 1, complete: true, results: [{ name: "runner", ok: false, error: String(err) }] },
+          null,
+          2
+        );
+        document.documentElement.dataset.testsDone = "1";
+      });
+    })();
+  </script>
+</body>
+</html>

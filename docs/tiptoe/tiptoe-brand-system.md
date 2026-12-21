@@ -16,11 +16,11 @@
 | Descriptor | **a daily memory-path puzzle** — always next to the name in `<title>`, OG title and post titles (SEO guardrail vs. the French furniture brand TIPTOE) |
 | One-liner | Cross the grid one hidden tile at a time, then remember the way. |
 | Adjacency rule | Each step hides one safe tile, always within ±1 column of the previous safe tile. |
-| **Miss** | Stepping on a wrong tile **in a row whose safe tile you haven't found yet**. That's discovery, i.e. luck. |
-| **Slip** | Stepping wrong **in a row whose safe tile you'd already found**. That's memory. |
+| **Miss** | Stepping on a wrong tile **for the first time on an unsolved step** in Classic or Deduction. That's discovery, i.e. luck. |
+| **Slip** | A memory error: stepping wrong **on an already-solved step**, **repeating a tile you already saw was wrong**, or **any miss in Peek**. That's memory. |
 | Share precedence (per row) | `🟥` if the row had any slip → else `🟧` if 2+ misses → `🟨` if 1 miss → `🟩` |
 
-> ⚠️ **Confirm against your code before launch.** The three drafts used three different Slip definitions ("known wrong tile", "tile you'd already found", "row you'd already solved"). They aren't the same thing. In Deduction mode especially, "stepping on an already-marked wrong tile" would be a separate, third event. The canonical row above is the most likely reading of your mechanic. If the code says otherwise, change **this table only**; every other line in both docs refers back to it.
+> Confirmed against `game.js` (`handleTilePick` and `buildShareText`): this table matches the live game, Help modal, and README verbatim.
 
 ---
 
