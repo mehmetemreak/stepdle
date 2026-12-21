@@ -1042,7 +1042,7 @@
         el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${slipText} · ${formatTime(state.elapsedSec)}`;
       }
       if (isSeededDaily()) {
-        el.winTodayProgress.textContent = `Today: ${getDailyClearedCount()} of 6 dailies cleared`;
+        el.winTodayProgress.textContent = `Today: ${getDailyClearedCount()}/6 dailies`;
         el.winTodayProgress.classList.remove("hidden");
       } else {
         el.winTodayProgress.classList.add("hidden");
