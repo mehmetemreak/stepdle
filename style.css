@@ -346,8 +346,8 @@ body {
 }
 
 .board-wrap.compact {
-  --tile-size: 38px;
-  --tile-gap: 4px;
+  --tile-size: 44px;
+  --tile-gap: 5px;
 }
 
 .board-wrap.is-peeking .tile {

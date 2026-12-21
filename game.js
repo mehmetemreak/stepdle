@@ -336,7 +336,7 @@
 
     const availWidth = el.boardScroll.clientWidth - 36;
     const gap = state.cols >= 16 ? 2 : 3;
-    const normalMax = state.cols >= 16 ? 38 : 48;
+    const normalMax = state.cols >= 16 ? 44 : 48;
     const fitSize = Math.floor((availWidth - gap * (state.cols - 1)) / state.cols);
     if (fitSize < normalMax) {
       const clamped = Math.max(12, fitSize);
