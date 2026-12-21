@@ -458,6 +458,51 @@
     return `${state.boardMode}:${state.ruleMode}`;
   }
 
+  function isRunTouched(data) {
+    return Boolean(
+      data &&
+        (data.currentCol > 0 ||
+          data.bestCol > 0 ||
+          data.mistakes > 0 ||
+          data.attempts > 1 ||
+          data.peeked ||
+          data.elapsedSec > 0)
+    );
+  }
+
+  function isUnfinishedTouchedRun(data) {
+    return Boolean(data && !data.completed && isRunTouched(data));
+  }
+
+  const pinnedDateByMode = {};
+  const deferredStaleByMode = {};
+
+  function findUnfinishedPreviousDate(cacheKey) {
+    const todayKey = getTodayKey();
+    const byDate = loadDailyStore();
+    const olderDates = Object.keys(byDate)
+      .filter((d) => d < todayKey)
+      .sort()
+      .reverse();
+    for (const d of olderDates) {
+      if (byDate[d] && isUnfinishedTouchedRun(byDate[d][cacheKey])) {
+        return d;
+      }
+    }
+    return null;
+  }
+
+  function getResumablePreviousDate(cacheKey) {
+    const todayKey = getTodayKey();
+    const deferred = deferredStaleByMode[cacheKey];
+    if (deferred && deferred < todayKey) {
+      const cached = loadDailyCache(deferred)[cacheKey];
+      if (isUnfinishedTouchedRun(cached)) return deferred;
+      delete deferredStaleByMode[cacheKey];
+    }
+    return findUnfinishedPreviousDate(cacheKey);
+  }
+
   function isSeededDaily() {
     return state.boardMode === "daily" || state.boardMode === "survivor";
   }
@@ -466,31 +511,111 @@
     return isSeededDaily() && Boolean(state.dailyDate) && state.dailyDate !== getTodayKey();
   }
 
-  let lastStaleNotifiedDate = null;
+  function isUntouchedStaleBoard() {
+    return (
+      isStaleDailyBoard() &&
+      !state.completed &&
+      !state.peeking &&
+      !isRunTouched(state)
+    );
+  }
+
+  let lastStaleNotifiedKey = null;
+
+  function setBtnTextIfChanged(btn, text) {
+    if (btn && btn.textContent !== text) {
+      btn.textContent = text;
+    }
+  }
 
   function syncNewDailyOffer() {
-    const stale = isStaleDailyBoard();
+    if (!isSeededDaily()) {
+      if (el.newDailyInlineBtn) el.newDailyInlineBtn.classList.add("hidden");
+      if (el.playNewDailyBtn) el.playNewDailyBtn.classList.add("hidden");
+      return;
+    }
+
     const todayKey = getTodayKey();
     const todayNum = getPuzzleNumberForDate(todayKey);
-    const inlineText = `Today's #${todayNum} →`;
-    const modalText = `Play today's #${todayNum} →`;
-    if (el.newDailyInlineBtn) {
-      el.newDailyInlineBtn.classList.toggle("hidden", !stale);
-      if (el.newDailyInlineBtn.textContent !== inlineText) {
-        el.newDailyInlineBtn.textContent = inlineText;
+    const cacheKey = getCacheKey();
+
+    if (isStaleDailyBoard()) {
+      const inlineText = `Today's #${todayNum} →`;
+      const modalText = `Play today's #${todayNum} →`;
+      if (el.newDailyInlineBtn) {
+        el.newDailyInlineBtn.classList.remove("hidden");
+        setBtnTextIfChanged(el.newDailyInlineBtn, inlineText);
       }
-    }
-    if (el.playNewDailyBtn) {
-      el.playNewDailyBtn.classList.toggle("hidden", !stale);
-      if (el.playNewDailyBtn.textContent !== modalText) {
-        el.playNewDailyBtn.textContent = modalText;
+      if (el.playNewDailyBtn) {
+        el.playNewDailyBtn.classList.remove("hidden");
+        setBtnTextIfChanged(el.playNewDailyBtn, modalText);
       }
+
+      const modeLabel = BOARD_PRESETS[state.boardMode].label;
+      const notifyKey = `${state.boardMode}:${state.dailyDate}:${todayKey}:${state.completed ? "done" : "open"}`;
+      if (lastStaleNotifiedKey !== notifyKey) {
+        if (!state.completed && isRunTouched(state)) {
+          lastStaleNotifiedKey = notifyKey;
+          const boardNum = getPuzzleNumberForDate(state.dailyDate);
+          showToast(`Finishing ${modeLabel} #${boardNum} — today's #${todayNum} is ready.`, 2800);
+        } else if (state.completed) {
+          lastStaleNotifiedKey = notifyKey;
+          showToast(`Today's ${modeLabel} #${todayNum} is ready.`, 2800);
+        }
+      }
+      return;
     }
-    if (stale && lastStaleNotifiedDate !== todayKey) {
-      lastStaleNotifiedDate = todayKey;
-      const boardNum = getPuzzleNumberForDate(state.dailyDate);
-      showToast(`Finishing Daily #${boardNum} — today's #${todayNum} is ready.`, 2800);
+
+    const resumeDate = getResumablePreviousDate(cacheKey);
+    if (resumeDate) {
+      const resumeNum = getPuzzleNumberForDate(resumeDate);
+      const resumeText = `Finish #${resumeNum}`;
+      if (el.newDailyInlineBtn) {
+        el.newDailyInlineBtn.classList.remove("hidden");
+        setBtnTextIfChanged(el.newDailyInlineBtn, resumeText);
+      }
+      if (el.playNewDailyBtn) {
+        el.playNewDailyBtn.classList.remove("hidden");
+        setBtnTextIfChanged(el.playNewDailyBtn, resumeText);
+      }
+    } else {
+      if (el.newDailyInlineBtn) el.newDailyInlineBtn.classList.add("hidden");
+      if (el.playNewDailyBtn) el.playNewDailyBtn.classList.add("hidden");
     }
+  }
+
+  function handleDailyOfferClick(fromModal = false) {
+    if (fromModal) closeModal(el.statsModal);
+    if (!isSeededDaily()) return;
+    const cacheKey = getCacheKey();
+    const todayKey = getTodayKey();
+
+    if (isStaleDailyBoard()) {
+      if (!state.completed && isRunTouched(state)) {
+        deferredStaleByMode[cacheKey] = state.dailyDate;
+      } else {
+        delete deferredStaleByMode[cacheKey];
+      }
+      delete pinnedDateByMode[cacheKey];
+      initGame(false, { forceDate: todayKey });
+      return;
+    }
+
+    const resumeDate = getResumablePreviousDate(cacheKey);
+    if (resumeDate) {
+      pinnedDateByMode[cacheKey] = resumeDate;
+      delete deferredStaleByMode[cacheKey];
+      initGame(false, { forceDate: resumeDate });
+    }
+  }
+
+  function checkMidnightRollover() {
+    if (isUntouchedStaleBoard()) {
+      initGame(false, { forceDate: getTodayKey() });
+      return true;
+    }
+    syncNewDailyOffer();
+    return false;
   }
 
   function isRowReachable(row, col) {
@@ -501,7 +626,21 @@
 
   function persistIfSeeded() {
     if (!isSeededDaily() || !state.dailyDate) return;
-    saveDailyModeState(state.dailyDate, getCacheKey(), {
+    const cacheKey = getCacheKey();
+    if (!state.completed && isRunTouched(state)) {
+      pinnedDateByMode[cacheKey] = state.dailyDate;
+      if (deferredStaleByMode[cacheKey] === state.dailyDate) {
+        delete deferredStaleByMode[cacheKey];
+      }
+    } else if (state.completed) {
+      if (pinnedDateByMode[cacheKey] === state.dailyDate) {
+        delete pinnedDateByMode[cacheKey];
+      }
+      if (deferredStaleByMode[cacheKey] === state.dailyDate) {
+        delete deferredStaleByMode[cacheKey];
+      }
+    }
+    saveDailyModeState(state.dailyDate, cacheKey, {
       currentCol: state.currentCol,
       bestCol: state.bestCol,
       attempts: state.attempts,
@@ -554,7 +693,7 @@
   }
 
   // --- Board Initialization ---
-  function initGame(forceNewPractice = false) {
+  function initGame(forceNewPractice = false, options = {}) {
     gameToken += 1;
     stopTimers();
     clearPeekFit();
@@ -577,13 +716,27 @@
     state.started = false;
 
     if (isSeededDaily()) {
-      const dateKey = getTodayKey();
+      const cacheKey = getCacheKey();
+      const todayKey = getTodayKey();
+      let dateKey;
+      if (options && options.forceDate) {
+        dateKey = options.forceDate;
+      } else {
+        const pinned = pinnedDateByMode[cacheKey];
+        if (pinned && pinned !== todayKey && isUnfinishedTouchedRun(loadDailyCache(pinned)[cacheKey])) {
+          dateKey = pinned;
+        } else {
+          if (pinned && pinned !== todayKey) delete pinnedDateByMode[cacheKey];
+          dateKey = todayKey;
+        }
+      }
+
       state.dailyDate = dateKey;
       const puzzleNum = getPuzzleNumberForDate(dateKey);
       const seedStr = `stepdle-v2:${dateKey}:${state.boardMode}:${state.ruleMode}`;
       state.path = generatePath(rows, cols, seedStr);
 
-      const cached = loadDailyCache(dateKey)[getCacheKey()];
+      const cached = loadDailyCache(dateKey)[cacheKey];
       if (cached && Array.isArray(cached.colMisses) && cached.colMisses.length === cols) {
         state.currentCol = cached.currentCol;
         state.bestCol = cached.bestCol;
@@ -600,6 +753,9 @@
         state.peeked = Boolean(cached.peeked);
         state.completed = Boolean(cached.completed);
         state.elapsedSec = cached.elapsedSec || 0;
+        if (isUnfinishedTouchedRun(cached)) {
+          pinnedDateByMode[cacheKey] = dateKey;
+        }
       } else {
         resetRunCounters(cols);
       }
@@ -898,6 +1054,10 @@
   // --- Gameplay ---
   function handleTilePick(row, col) {
     if (state.locked || state.completed || state.peeking) return;
+    if (isUntouchedStaleBoard()) {
+      initGame(false, { forceDate: getTodayKey() });
+      if (state.locked || state.completed || state.peeking) return;
+    }
     if (col !== state.currentCol) return;
     if (!isRowReachable(row, col)) return;
     if (state.ruleMode === "deduction" && state.eliminated[`${row},${col}`]) return;
@@ -1303,20 +1463,23 @@
   el.newBoardBtn.addEventListener("click", () => initGame(true));
 
   if (el.newDailyInlineBtn) {
-    el.newDailyInlineBtn.addEventListener("click", () => initGame(false));
+    el.newDailyInlineBtn.addEventListener("click", () => handleDailyOfferClick(false));
   }
   if (el.playNewDailyBtn) {
-    el.playNewDailyBtn.addEventListener("click", () => {
-      closeModal(el.statsModal);
-      initGame(false);
-    });
+    el.playNewDailyBtn.addEventListener("click", () => handleDailyOfferClick(true));
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) syncNewDailyOffer();
+    if (!document.hidden) checkMidnightRollover();
   });
-  window.addEventListener("focus", syncNewDailyOffer);
+  window.addEventListener("focus", checkMidnightRollover);
   setInterval(syncNewDailyOffer, 60000);
+
+  el.grid.addEventListener("keydown", (e) => {
+    if (e.repeat && (e.key === "Enter" || e.key === " " || e.key === "Spacebar")) {
+      e.preventDefault();
+    }
+  });
 
   el.sheetNewBoardBtn.addEventListener("click", () => {
     closeModal(el.modeSheet);
@@ -1502,6 +1665,7 @@
       getEffectiveStreak,
       buildShareText,
       syncNewDailyOffer,
+      checkMidnightRollover,
       getState: () => ({ ...state, path: [...state.path], colMisses: [...state.colMisses], colSlips: [...state.colSlips] }),
     };
   }
