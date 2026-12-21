@@ -3,7 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>STEPDLE — Daily Memory Path Puzzle</title>
+  <title>STEPDLE — Daily memory path puzzle</title>
+  <meta name="description" content="A daily memory path puzzle. Find the safe tile on every step, then do it again from memory." />
+  <meta property="og:title" content="STEPDLE" />
+  <meta property="og:description" content="A daily memory path puzzle. Find the safe tile on every step, then do it again from memory." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mehmetemreak.github.io/stepdle/" />
+  <meta property="og:image" content="https://mehmetemreak.github.io/stepdle/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -44,7 +53,7 @@
       </div>
     </section>
 
-    <p id="ruleDesc" class="rule-desc desktop-only" aria-live="polite">Wrong tile hides the board and resets you to Step 1.</p>
+    <p id="ruleDesc" class="rule-desc desktop-only" aria-live="polite">One wrong tile and you're back to Step 1. Your path is hidden; replay it from memory.</p>
 
     <section id="hud" class="hud" aria-label="Current run stats">
       <div class="hud-item">
@@ -52,7 +61,7 @@
         <span class="hud-value" id="hudStep">1 / 12</span>
       </div>
       <div class="hud-item desktop-only" id="hudBestItem">
-        <span class="hud-label">Best</span>
+        <span class="hud-label">Best step</span>
         <span class="hud-value accent" id="hudBest">0 / 12</span>
       </div>
       <div class="hud-item desktop-only" id="hudRunsItem">
@@ -93,15 +102,15 @@
         <span class="hint-text">Keys <kbd>1</kbd>–<kbd id="maxKeyHint">5</kbd> pick a tile in the active step</span>
       </div>
       <div class="footer-actions">
-        <button type="button" id="enterPracticeBtn" class="btn secondary desktop-only">Practice</button>
-        <button type="button" id="exitPracticeBtn" class="btn secondary desktop-only hidden">&larr; Daily</button>
+        <button type="button" id="enterPracticeBtn" class="btn secondary desktop-only">Play Practice</button>
+        <button type="button" id="exitPracticeBtn" class="btn secondary desktop-only hidden">&larr; Back to Daily</button>
         <select id="practiceSizeSelect" class="size-select desktop-only hidden" aria-label="Practice board size">
-          <option value="5x12">5×12 (Standard)</option>
-          <option value="6x20">6×20 (Survivor)</option>
+          <option value="5x12">5×12 (Daily size)</option>
+          <option value="6x20">6×20 (Survivor size)</option>
           <option value="4x8">4×8 (Quick)</option>
         </select>
-        <button type="button" id="newBoardBtn" class="btn secondary desktop-only hidden">New Board</button>
-        <button type="button" id="shareInlineBtn" class="btn primary hidden">Share Result</button>
+        <button type="button" id="newBoardBtn" class="btn secondary desktop-only hidden">New board</button>
+        <button type="button" id="shareInlineBtn" class="btn primary hidden">See result</button>
       </div>
     </footer>
   </div>
@@ -110,7 +119,7 @@
   <div id="modeSheet" class="modal-backdrop sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modeSheetTitle">
     <div class="modal sheet">
       <div class="modal-header">
-        <h2 id="modeSheetTitle">Game Mode</h2>
+        <h2 id="modeSheetTitle">Game mode</h2>
         <button type="button" class="close-btn" data-close="modeSheet" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body sheet-body">
@@ -119,7 +128,7 @@
         </div>
 
         <div class="sheet-section">
-          <div class="sheet-label">Daily Puzzles</div>
+          <div class="sheet-label">Daily puzzles</div>
           <div class="segmented sheet-seg" id="sheetBoardGroup" role="group" aria-label="Board mode">
             <button type="button" class="seg-btn active" data-board="daily" aria-pressed="true">Daily <span>5×12</span></button>
             <button type="button" class="seg-btn" data-board="survivor" aria-pressed="false">Survivor <span>6×20</span></button>
@@ -133,13 +142,13 @@
             <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false">Peek</button>
             <button type="button" class="seg-btn" data-rule="deduction" aria-pressed="false">Deduction</button>
           </div>
-          <p id="sheetRuleDesc" class="sheet-rule-desc">Wrong tile hides the board and resets you to Step 1.</p>
+          <p id="sheetRuleDesc" class="sheet-rule-desc">One wrong tile and you're back to Step 1. Your path is hidden; replay it from memory.</p>
         </div>
 
         <div class="sheet-stats">
           <div class="stat-box">
             <div class="stat-num" id="sheetBest">0 / 12</div>
-            <div class="stat-lbl">Best Step</div>
+            <div class="stat-lbl">Best step</div>
           </div>
           <div class="stat-box" id="sheetRunsBox">
             <div class="stat-num" id="sheetRuns">1</div>
@@ -149,14 +158,14 @@
 
         <div class="sheet-section sheet-divider">
           <div class="sheet-label">Practice</div>
-          <button type="button" id="sheetEnterPracticeBtn" class="btn secondary full">Practice Mode</button>
+          <button type="button" id="sheetEnterPracticeBtn" class="btn secondary full">Play Practice</button>
           <div id="sheetPracticeControls" class="sheet-practice-row hidden">
             <select id="sheetPracticeSize" class="size-select" aria-label="Practice board size">
-              <option value="5x12">5×12 (Standard)</option>
-              <option value="6x20">6×20 (Survivor)</option>
+              <option value="5x12">5×12 (Daily size)</option>
+              <option value="6x20">6×20 (Survivor size)</option>
               <option value="4x8">4×8 (Quick)</option>
             </select>
-            <button type="button" id="sheetNewBoardBtn" class="btn secondary">New Board</button>
+            <button type="button" id="sheetNewBoardBtn" class="btn secondary">New board</button>
           </div>
         </div>
       </div>
@@ -167,18 +176,18 @@
   <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="helpTitle">How to Play</h2>
+        <h2 id="helpTitle">How to play</h2>
         <button type="button" class="close-btn" data-close="helpModal" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
-        <p>Cross the grid from <strong>Step 1</strong> to the finish. Every step hides <strong>one safe green tile</strong>, always within <strong>±1 tile</strong> of the previous safe tile.</p>
+        <p>Cross the grid from <strong>Step 1</strong> to the finish. Each step has <strong>one safe tile</strong>. It's always next to the last safe tile: straight ahead or one over.</p>
         <ul class="rules-list">
-          <li><strong>Classic:</strong> Pick the safe tile to advance. Hit a wrong tile and the board hides—sending you back to Step 1 to replay from memory.</li>
-          <li><strong>Peek:</strong> Get a one-time preview of the safe path at the start, then play by Classic reset rules.</li>
-          <li><strong>Deduction:</strong> Wrong tiles stay marked red and you remain on the same step—no memory reset.</li>
+          <li><strong>Classic:</strong> One wrong tile and you're back to Step 1. Your path is hidden; replay it from memory.</li>
+          <li><strong>Peek:</strong> See the whole path once, then play Classic.</li>
+          <li><strong>Deduction:</strong> Wrong tiles stay marked and you keep your step. No reset.</li>
         </ul>
-        <p class="small-note" style="margin-bottom: 10px;"><strong>Slips</strong> count memory errors—missing a step you already solved or repeating a tile you already saw was wrong.</p>
-        <p class="small-note mobile-only" style="margin-bottom: 10px;">Tap the <strong>Daily · Classic ▾</strong> chip in the header to switch to <strong>Survivor (6×20)</strong>, <strong>Practice</strong>, or other rule modes.</p>
+        <p class="small-note" style="margin-bottom: 10px;">A <strong>slip</strong> is a memory error: a wrong tile on a step you've already cleared, or a tile you already saw was wrong.</p>
+        <p class="small-note mobile-only" style="margin-bottom: 10px;">Tap the mode button at the top to switch board, rules, or play Practice.</p>
         <div class="legend">
           <div class="legend-item"><span class="swatch safe">✓</span> Safe tile</div>
           <div class="legend-item"><span class="swatch wrong">✕</span> Wrong tile</div>
@@ -198,35 +207,37 @@
       </div>
       <div class="modal-body">
         <div id="winBanner" class="win-banner hidden">
-          <div class="win-title">Path Cleared!</div>
+          <div class="win-title">Path cleared!</div>
           <div id="winSummary" class="win-sub"></div>
           <div id="winTodayProgress" class="win-today hidden"></div>
         </div>
 
+        <div id="statsModeScope" class="stats-mode-scope">Daily · Classic</div>
+
         <div class="stats-grid">
           <div class="stat-box">
             <div class="stat-num" id="statPlayed">0</div>
-            <div class="stat-lbl">Cleared</div>
+            <div class="stat-lbl">Wins</div>
           </div>
           <div class="stat-box">
             <div class="stat-num" id="statStreak">0</div>
-            <div class="stat-lbl">Daily Streak</div>
+            <div class="stat-lbl">Daily streak</div>
           </div>
           <div class="stat-box">
             <div class="stat-num" id="statMaxStreak">0</div>
-            <div class="stat-lbl">Max Streak</div>
+            <div class="stat-lbl">Max streak</div>
           </div>
           <div class="stat-box">
             <div class="stat-num" id="statBestAttempts">—</div>
-            <div class="stat-lbl" id="statBestLabel">Best Slips</div>
+            <div class="stat-lbl" id="statBestLabel">Best slips</div>
           </div>
         </div>
 
         <div id="shareSection" class="share-section hidden">
-          <div class="share-label">Step Misses (Spoiler-Free)</div>
+          <div class="share-label">Your result (no spoilers)</div>
           <pre id="sharePreview" class="share-preview"></pre>
           <div class="share-actions">
-            <button type="button" id="copyShareBtn" class="btn primary full">Copy Share Card</button>
+            <button type="button" id="copyShareBtn" class="btn primary full">Copy result</button>
           </div>
         </div>
       </div>

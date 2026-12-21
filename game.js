@@ -29,9 +29,9 @@
   ];
 
   const RULE_DESCRIPTIONS = {
-    classic: "Wrong tile hides the board and resets you to Step 1.",
-    flash: "One-time path preview at the start, then Classic reset rules.",
-    deduction: "Wrong tiles stay marked red—no memory reset.",
+    classic: "One wrong tile and you're back to Step 1. Your path is hidden; replay it from memory.",
+    flash: "See the whole path once, then play Classic.",
+    deduction: "Wrong tiles stay marked and you keep your step. No reset.",
   };
 
   const prefersReducedMotion = () =>
@@ -246,6 +246,7 @@
     winBanner: document.getElementById("winBanner"),
     winSummary: document.getElementById("winSummary"),
     winTodayProgress: document.getElementById("winTodayProgress"),
+    statsModeScope: document.getElementById("statsModeScope"),
     statPlayed: document.getElementById("statPlayed"),
     statStreak: document.getElementById("statStreak"),
     statMaxStreak: document.getElementById("statMaxStreak"),
@@ -582,7 +583,7 @@
         el.peekBarWrap.classList.add("hidden");
         updateTileStates();
         scrollToMobileBottom(true);
-        showToast("Go! Recall the path.");
+        showToast("Go! From memory now.");
       }
     }, 50);
   }
@@ -795,12 +796,12 @@
 
     const resetMsg =
       col < state.bestCol
-        ? `Memory slip at Step ${col + 1} — back to Step 1`
+        ? `Slip at Step ${col + 1}. Back to Step 1.`
         : alreadyTriedWrong
-        ? `Repeated wrong tile at Step ${col + 1} — back to Step 1`
+        ? `Repeated wrong tile at Step ${col + 1}. Back to Step 1.`
         : col === 0
-        ? "Wrong tile — try Step 1 again"
-        : `Wrong tile at Step ${col + 1} — back to Step 1`;
+        ? "Wrong tile. Try Step 1 again."
+        : `Wrong tile at Step ${col + 1}. Back to Step 1.`;
     showToast(resetMsg, 1400);
 
     scheduleTimeout(() => {
@@ -914,9 +915,10 @@
     if (isSeededDaily()) {
       const cleared = getDailyClearedCount();
       if (cleared >= 2) {
-        text += `\n\nToday: ${cleared}/6 cleared`;
+        text += `\n\nToday: ${cleared}/6 dailies`;
       }
     }
+    text += "\nmehmetemreak.github.io/stepdle";
     return text;
   }
 
@@ -998,7 +1000,13 @@
     el.statMaxStreak.textContent = String(stats.maxStreak);
 
     const isDeduction = state.ruleMode === "deduction";
-    el.statBestLabel.textContent = isDeduction ? "Best Misses" : "Best Slips";
+    el.statBestLabel.textContent = isDeduction ? "Best misses" : "Best slips";
+
+    const modeLabel =
+      state.boardMode === "practice"
+        ? `Practice ${state.rows}×${state.cols} · ${RULE_LABELS[state.ruleMode]}`
+        : `${BOARD_PRESETS[state.boardMode].label} · ${RULE_LABELS[state.ruleMode]}`;
+    el.statsModeScope.textContent = modeLabel;
 
     const bestVal = stats.bestByMode[getStatsModeKey()];
     if (bestVal === undefined || bestVal === null) {
@@ -1017,11 +1025,11 @@
       if (isDeduction) {
         el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.mistakes} miss${state.mistakes === 1 ? "" : "es"} · ${formatTime(state.elapsedSec)}`;
       } else {
-        const slipText = state.slips === 0 ? "0 memory slips 🧠" : `${state.slips} memory slip${state.slips === 1 ? "" : "s"}`;
+        const slipText = state.slips === 0 ? "0 slips 🧠" : `${state.slips} slip${state.slips === 1 ? "" : "s"}`;
         el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${slipText} · ${formatTime(state.elapsedSec)}`;
       }
       if (isSeededDaily()) {
-        el.winTodayProgress.textContent = `Today: ${getDailyClearedCount()}/6 cleared`;
+        el.winTodayProgress.textContent = `Today: ${getDailyClearedCount()} of 6 dailies cleared`;
         el.winTodayProgress.classList.remove("hidden");
       } else {
         el.winTodayProgress.classList.add("hidden");
@@ -1122,15 +1130,26 @@
     const text = buildShareText();
     try {
       await navigator.clipboard.writeText(text);
-      showToast("Copied to clipboard!");
+      showToast("Copied!");
     } catch (_) {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      showToast("Copied to clipboard!");
+      let ok = false;
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (__) {
+        ok = false;
+      }
+      if (ok) {
+        showToast("Copied!");
+      } else {
+        showToast("Couldn't copy. Select the text above and copy it.", 2800);
+      }
     }
   });
 
