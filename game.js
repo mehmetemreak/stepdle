@@ -3,8 +3,8 @@
 
   // --- Constants & Config ---
   const EPOCH_UTC_MS = Date.UTC(2026, 11, 21); // Dec 21, 2026 = Puzzle #1
-  const STORAGE_STATS_KEY = "stepdle_stats_v2";
-  const STORAGE_DAILY_KEY = "stepdle_daily_state_v2";
+  const STORAGE_STATS_KEY = "stepdle_stats_v3";
+  const STORAGE_DAILY_KEY = "stepdle_daily_state_v3";
 
   const BOARD_PRESETS = {
     daily: { rows: 5, cols: 12, label: "Daily" },
@@ -151,8 +151,9 @@
     bestCol: 0,
     attempts: 1,
     mistakes: 0,
-    slips: 0, // memory errors on previously solved columns (col < bestCol)
+    slips: 0, // memory errors: col < bestCol OR repeating a known-wrong tile
     colMisses: [],
+    triedWrong: {}, // { [col]: number[] } wrong rows already tried per column
     eliminated: {}, // for deduction mode: { "r,c": true }
     peeked: false,
     completed: false,
@@ -267,6 +268,13 @@
     return `${state.boardMode}:${state.ruleMode}`;
   }
 
+  function getStatsModeKey() {
+    if (state.boardMode === "practice") {
+      return `practice:${state.rows}x${state.cols}:${state.ruleMode}`;
+    }
+    return `${state.boardMode}:${state.ruleMode}`;
+  }
+
   function isSeededDaily() {
     return state.boardMode === "daily" || state.boardMode === "survivor";
   }
@@ -286,6 +294,7 @@
       mistakes: state.mistakes,
       slips: state.slips,
       colMisses: state.colMisses,
+      triedWrong: state.triedWrong,
       eliminated: state.eliminated,
       peeked: state.peeked,
       completed: state.completed,
@@ -330,6 +339,7 @@
         state.mistakes = cached.mistakes;
         state.slips = cached.slips || 0;
         state.colMisses = cached.colMisses;
+        state.triedWrong = cached.triedWrong || {};
         state.eliminated = cached.eliminated || {};
         state.peeked = Boolean(cached.peeked);
         state.completed = Boolean(cached.completed);
@@ -375,6 +385,7 @@
     state.mistakes = 0;
     state.slips = 0;
     state.colMisses = new Array(cols).fill(0);
+    state.triedWrong = {};
     state.eliminated = {};
     state.peeked = false;
     state.completed = false;
@@ -573,10 +584,16 @@
     }
 
     // Wrong tile
-    const isMemorySlip = col < state.bestCol;
+    const triedInCol = state.triedWrong[col] || [];
+    const alreadyTriedWrong = triedInCol.includes(row);
+    const isMemorySlip = col < state.bestCol || alreadyTriedWrong;
+
     state.mistakes += 1;
     if (isMemorySlip) state.slips += 1;
     state.colMisses[col] += 1;
+    if (!alreadyTriedWrong) {
+      state.triedWrong[col] = [...triedInCol, row];
+    }
 
     if (state.ruleMode === "deduction") {
       state.eliminated[`${row},${col}`] = true;
@@ -601,11 +618,14 @@
     }
     updateHUD();
 
-    const resetMsg = isMemorySlip
-      ? `Memory slip at Col ${col + 1} — back to Col 1`
-      : col === 0
-      ? "Wrong tile — try Column 1 again"
-      : `Frontier miss at Col ${col + 1} — back to Col 1`;
+    const resetMsg =
+      col < state.bestCol
+        ? `Memory slip at Col ${col + 1} — back to Col 1`
+        : alreadyTriedWrong
+        ? `Repeated dead tile at Col ${col + 1} — back to Col 1`
+        : col === 0
+        ? "Wrong tile — try Column 1 again"
+        : `Frontier miss at Col ${col + 1} — back to Col 1`;
     showToast(resetMsg, 1400);
 
     scheduleTimeout(() => {
@@ -664,12 +684,19 @@
       }
     }
 
-    if (isSeededDaily()) {
-      const modeKey = getCacheKey();
-      const score = state.ruleMode === "deduction" ? state.mistakes : state.attempts;
-      const prev = stats.bestByMode[modeKey];
-      if (prev === undefined || prev === null || score < prev) {
-        stats.bestByMode[modeKey] = score;
+    const modeKey = getStatsModeKey();
+    const prev = stats.bestByMode[modeKey];
+    if (state.ruleMode === "deduction") {
+      if (prev === undefined || prev === null || state.mistakes < prev) {
+        stats.bestByMode[modeKey] = state.mistakes;
+      }
+    } else {
+      const better =
+        !prev ||
+        state.slips < prev.slips ||
+        (state.slips === prev.slips && state.attempts < prev.runs);
+      if (better) {
+        stats.bestByMode[modeKey] = { slips: state.slips, runs: state.attempts };
       }
     }
 
@@ -726,11 +753,19 @@
     el.statMaxStreak.textContent = String(stats.maxStreak);
 
     const isDeduction = state.ruleMode === "deduction";
-    el.statBestLabel.textContent = isDeduction ? "Best Misses" : "Best Runs";
+    el.statBestLabel.textContent = isDeduction ? "Best Misses" : "Best Slips";
 
-    const lookupKey = isSeededDaily() ? getCacheKey() : `daily:${state.ruleMode}`;
-    const bestVal = stats.bestByMode[lookupKey];
-    el.statBestAttempts.textContent = bestVal === undefined || bestVal === null ? "—" : String(bestVal);
+    const bestVal = stats.bestByMode[getStatsModeKey()];
+    if (bestVal === undefined || bestVal === null) {
+      el.statBestAttempts.textContent = "—";
+      el.statBestAttempts.removeAttribute("title");
+    } else if (isDeduction) {
+      el.statBestAttempts.textContent = String(bestVal);
+      el.statBestAttempts.removeAttribute("title");
+    } else {
+      el.statBestAttempts.textContent = String(bestVal.slips);
+      el.statBestAttempts.title = `${bestVal.slips} slip${bestVal.slips === 1 ? "" : "s"} in ${bestVal.runs} run${bestVal.runs === 1 ? "" : "s"}`;
+    }
 
     if (showWin || state.completed) {
       el.winBanner.classList.remove("hidden");

@@ -8,11 +8,11 @@ A Wordle-inspired daily memory-path browser puzzle based on the Survivor steppin
 
 ## How to Play
 - Cross the grid from **Column 1** to the finish.
-- Each column hides **one safe green tile**, constrained to **adjacent rows (`±1` row)** from the previous safe tile—so every step narrows down your next move to 2 or 3 candidates.
+- Each column hides **one safe green tile**, constrained to **adjacent rows (`±1` row)** from the previous safe tile—keeping the path continuous and cutting down blind-guess grind to 2–3 candidates per step.
 - **Classic (Starter):** Hitting a wrong tile hides the board and sends you back to Column 1 to replay your discovered path from memory.
 - **Flash Peek:** One-time preview of the safe path at the start, followed by Classic reset rules.
 - **Deduction:** Wrong tiles stay marked red without resetting your position.
-- **Memory Slips vs. Discovery Luck:** The HUD and share card track **Slips** (errors on columns you already solved) separately from frontier discovery misses, so pure recall skill is scored cleanly.
+- **Memory Slips vs. Discovery Luck:** The HUD, stats, and share card headline **Slips**—counting only memory errors (missing a column you already solved, or stepping on a frontier tile you already saw was wrong)—so recall skill is scored cleanly apart from discovery luck.
 
 ## Modes
 - **Daily (5×12):** Deterministic daily path seeded by date, with streak tracking and a spoiler-free emoji share card.
