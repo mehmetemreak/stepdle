@@ -19,18 +19,23 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" rel="stylesheet" />
   <script>
     (function () {
-      var p = "stone";
       var m = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      var p = m === "dark" ? "dusk" : "stone";
       try {
         var saved = JSON.parse(localStorage.getItem("tiptoe_theme_v1") || "null");
-        if (saved && (saved.palette === "stone" || saved.palette === "dusk")) p = saved.palette;
-        if (saved && (saved.mode === "light" || saved.mode === "dark")) m = saved.mode;
+        if (saved && (saved.mode === "light" || saved.mode === "dark")) {
+          m = saved.mode;
+          p = m === "dark" ? "dusk" : "stone";
+        }
+        if (saved && saved.customPalette && (saved.palette === "stone" || saved.palette === "dusk")) {
+          p = saved.palette;
+        }
       } catch (_) {}
       document.documentElement.dataset.palette = p;
       document.documentElement.dataset.mode = m;
     })();
   </script>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
 </head>
 <body>
   <div id="appShell" class="app">
@@ -287,6 +292,6 @@
     </div>
   </div>
 
-  <script src="game.js"></script>
+  <script src="game.js?v=2"></script>
 </body>
 </html>

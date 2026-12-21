@@ -563,8 +563,13 @@
     el.shareInlineBtn.classList.toggle("hidden", !state.completed);
 
     // Trigger Flash Peek once per board (persisted so reload cannot replay it)
-    if (state.ruleMode === "flash" && !state.completed && !state.peeked) {
-      runFlashPeek();
+    if (state.ruleMode === "flash" && !state.completed) {
+      if (!state.peeked) {
+        runFlashPeek();
+      } else {
+        if (state.currentCol === 0) scrollToMobileBottom(true);
+        showToast("Already peeked today's path — play from memory.", 2200);
+      }
     } else if (state.currentCol === 0 && !state.completed) {
       scrollToMobileBottom(true);
     }
@@ -1294,11 +1299,21 @@
     if (state.peeking) applyPeekFit();
   });
 
-  // --- Theme (Stone / Dusk × Light / Dark) ---
-  let themeState = {
-    palette: document.documentElement.dataset.palette === "dusk" ? "dusk" : "stone",
-    mode: document.documentElement.dataset.mode === "dark" ? "dark" : "light",
-  };
+  // --- Theme (Stone / Dusk × Light / Dark; default Light = Stone, default Dark = Dusk) ---
+  let themeState = (() => {
+    const mode = document.documentElement.dataset.mode === "dark" ? "dark" : "light";
+    const defaultPalette = mode === "dark" ? "dusk" : "stone";
+    let customPalette = false;
+    let palette = defaultPalette;
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_THEME_KEY) || "null");
+      if (saved && saved.customPalette && (saved.palette === "stone" || saved.palette === "dusk")) {
+        customPalette = true;
+        palette = saved.palette;
+      }
+    } catch (_) {}
+    return { palette, mode, customPalette };
+  })();
 
   function applyTheme(save = false) {
     document.documentElement.dataset.palette = themeState.palette;
@@ -1332,6 +1347,9 @@
   if (el.themeModeBtn) {
     el.themeModeBtn.addEventListener("click", () => {
       themeState.mode = themeState.mode === "dark" ? "light" : "dark";
+      if (!themeState.customPalette) {
+        themeState.palette = themeState.mode === "dark" ? "dusk" : "stone";
+      }
       applyTheme(true);
     });
   }
@@ -1344,6 +1362,7 @@
       const nextPalette = btn.dataset.palette;
       if (nextPalette === "stone" || nextPalette === "dusk") {
         themeState.palette = nextPalette;
+        themeState.customPalette = true;
         applyTheme(true);
       }
     });
