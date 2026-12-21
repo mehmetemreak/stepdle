@@ -20,13 +20,16 @@
   };
 
   const RULE_DESCRIPTIONS = {
-    classic: "Wrong tile hides the board and resets you to Column 1.",
+    classic: "Wrong tile hides the board and resets you to Step 1.",
     flash: "One-time path preview at the start, then Classic reset rules.",
     deduction: "Wrong tiles stay marked red—no memory reset.",
   };
 
   const prefersReducedMotion = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const isMobilePortrait = () =>
+    window.matchMedia && window.matchMedia("(max-width: 600px)").matches;
 
   // --- Seeded PRNG (FNV-1a + Mulberry32) ---
   function hashSeed(str) {
@@ -73,7 +76,7 @@
     return Math.max(1, diffDays + 1);
   }
 
-  // Adjacent-row stepping-stone path: |path[c] - path[c-1]| <= 1
+  // Adjacent stepping-stone path: |path[s] - path[s-1]| <= 1
   function generatePath(rows, cols, seedStr) {
     const rng = seedStr ? mulberry32(hashSeed(seedStr)) : Math.random;
     const path = [];
@@ -161,9 +164,9 @@
     bestCol: 0,
     attempts: 1,
     mistakes: 0,
-    slips: 0, // memory errors: col < bestCol OR repeating a known-wrong tile
+    slips: 0, // memory errors: step < bestCol OR repeating a known-wrong tile
     colMisses: [],
-    triedWrong: {}, // { [col]: number[] } wrong rows already tried per column
+    triedWrong: {}, // { [step]: number[] } wrong tiles already tried per step
     eliminated: {}, // for deduction mode: { "r,c": true }
     peeked: false,
     completed: false,
@@ -186,6 +189,8 @@
   const el = {
     appShell: document.getElementById("appShell"),
     puzzleBadge: document.getElementById("puzzleBadge"),
+    mobileModeChip: document.getElementById("mobileModeChip"),
+    mobileChipText: document.getElementById("mobileChipText"),
     boardModeGroup: document.getElementById("boardModeGroup"),
     ruleModeGroup: document.getElementById("ruleModeGroup"),
     ruleDesc: document.getElementById("ruleDesc"),
@@ -213,6 +218,17 @@
     shareInlineBtn: document.getElementById("shareInlineBtn"),
     helpBtn: document.getElementById("helpBtn"),
     statsBtn: document.getElementById("statsBtn"),
+    modeSheet: document.getElementById("modeSheet"),
+    sheetPracticeWarn: document.getElementById("sheetPracticeWarn"),
+    sheetBoardGroup: document.getElementById("sheetBoardGroup"),
+    sheetPracticeControls: document.getElementById("sheetPracticeControls"),
+    sheetPracticeSize: document.getElementById("sheetPracticeSize"),
+    sheetNewBoardBtn: document.getElementById("sheetNewBoardBtn"),
+    sheetRuleGroup: document.getElementById("sheetRuleGroup"),
+    sheetRuleDesc: document.getElementById("sheetRuleDesc"),
+    sheetBest: document.getElementById("sheetBest"),
+    sheetRunsBox: document.getElementById("sheetRunsBox"),
+    sheetRuns: document.getElementById("sheetRuns"),
     helpModal: document.getElementById("helpModal"),
     statsModal: document.getElementById("statsModal"),
     winBanner: document.getElementById("winBanner"),
@@ -268,13 +284,42 @@
   }
 
   function clearPeekFit() {
+    el.appShell.classList.remove("is-mobile-peeking");
     el.boardWrap.classList.remove("is-peeking");
     el.boardWrap.style.removeProperty("--tile-size");
     el.boardWrap.style.removeProperty("--tile-gap");
+    el.boardWrap.style.removeProperty("--v-tile-h");
+    el.boardWrap.style.removeProperty("--v-gap");
   }
 
   function applyPeekFit() {
-    const availWidth = el.boardScroll.clientWidth - 36; // row-hints + gap + padding
+    if (isMobilePortrait()) {
+      el.appShell.classList.add("is-mobile-peeking");
+      el.boardWrap.style.removeProperty("--tile-size");
+      el.boardWrap.style.removeProperty("--tile-gap");
+
+      const availHeight = window.innerHeight - 60; // peek bar + vertical padding
+      const gap = state.cols >= 16 ? 3 : 4;
+      const fitH = Math.floor((availHeight - gap * (state.cols - 1)) / state.cols);
+      if (fitH < 44) {
+        const clamped = Math.max(18, fitH);
+        el.boardWrap.style.setProperty("--v-tile-h", `${clamped}px`);
+        el.boardWrap.style.setProperty("--v-gap", `${gap}px`);
+        el.boardWrap.classList.add("is-peeking");
+      } else {
+        el.boardWrap.style.removeProperty("--v-tile-h");
+        el.boardWrap.style.removeProperty("--v-gap");
+        el.boardWrap.classList.remove("is-peeking");
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+
+    el.appShell.classList.remove("is-mobile-peeking");
+    el.boardWrap.style.removeProperty("--v-tile-h");
+    el.boardWrap.style.removeProperty("--v-gap");
+
+    const availWidth = el.boardScroll.clientWidth - 36;
     const gap = state.cols >= 16 ? 2 : 3;
     const normalMax = state.cols >= 16 ? 38 : 48;
     const fitSize = Math.floor((availWidth - gap * (state.cols - 1)) / state.cols);
@@ -283,7 +328,21 @@
       el.boardWrap.style.setProperty("--tile-size", `${clamped}px`);
       el.boardWrap.style.setProperty("--tile-gap", `${gap}px`);
       el.boardWrap.classList.add("is-peeking");
+    } else {
+      el.boardWrap.style.removeProperty("--tile-size");
+      el.boardWrap.style.removeProperty("--tile-gap");
+      el.boardWrap.classList.remove("is-peeking");
     }
+  }
+
+  function scrollToMobileBottom(instant = false) {
+    if (!isMobilePortrait()) return;
+    requestAnimationFrame(() => {
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: instant || prefersReducedMotion() ? "auto" : "smooth",
+      });
+    });
   }
 
   function startTimer() {
@@ -336,6 +395,28 @@
       completed: state.completed,
       elapsedSec: state.elapsedSec,
     });
+  }
+
+  function syncModeButtons() {
+    [el.boardModeGroup, el.sheetBoardGroup].forEach((group) => {
+      group.querySelectorAll(".seg-btn").forEach((b) => {
+        const isAct = b.dataset.board === state.boardMode;
+        b.classList.toggle("active", isAct);
+        b.setAttribute("aria-pressed", String(isAct));
+      });
+    });
+
+    [el.ruleModeGroup, el.sheetRuleGroup].forEach((group) => {
+      group.querySelectorAll(".seg-btn").forEach((b) => {
+        const isAct = b.dataset.rule === state.ruleMode;
+        b.classList.toggle("active", isAct);
+        b.setAttribute("aria-pressed", String(isAct));
+      });
+    });
+
+    el.mobileChipText.textContent = `${BOARD_PRESETS[state.boardMode].label} · ${RULE_LABELS[state.ruleMode]}`;
+    el.ruleDesc.textContent = RULE_DESCRIPTIONS[state.ruleMode];
+    el.sheetRuleDesc.textContent = RULE_DESCRIPTIONS[state.ruleMode];
   }
 
   // --- Board Initialization ---
@@ -403,9 +484,9 @@
     el.newBoardBtn.classList.toggle("hidden", !isPractice);
     el.maxKeyHint.textContent = String(rows);
     el.helpMaxKey.textContent = String(rows);
-    el.ruleDesc.textContent = RULE_DESCRIPTIONS[state.ruleMode];
     el.boardWrap.classList.toggle("compact", cols >= 16);
 
+    syncModeButtons();
     buildBoardDOM();
     updateHUD();
     updateTileStates();
@@ -414,6 +495,8 @@
     // Trigger Flash Peek once per board (persisted so reload cannot replay it)
     if (state.ruleMode === "flash" && !state.completed && !state.peeked) {
       runFlashPeek();
+    } else if (state.currentCol === 0 && !state.completed) {
+      scrollToMobileBottom(true);
     }
   }
 
@@ -437,12 +520,11 @@
     state.locked = true;
     persistIfSeeded();
 
-    // Scale board to fit entire width on mobile/tablet so zero columns clip off-screen
     applyPeekFit();
     el.boardScroll.scrollLeft = 0;
 
     const token = gameToken;
-    const totalMs = state.cols >= 16 ? 4000 : 2500;
+    const totalMs = Math.max(2500, state.cols * 200);
     const startTs = performance.now();
 
     el.peekBarWrap.classList.remove("hidden");
@@ -476,20 +558,21 @@
         clearPeekFit();
         el.peekBarWrap.classList.add("hidden");
         updateTileStates();
+        scrollToMobileBottom(true);
         showToast("Go! Recall the path.");
       }
     }, 50);
   }
 
-  // --- DOM Construction ---
+  // --- DOM Construction (DOM order stays Step 1 -> Step N) ---
   function buildBoardDOM() {
     el.grid.innerHTML = "";
     el.rowHints.innerHTML = "";
     el.colLabels.innerHTML = "";
 
-    el.grid.style.gridTemplateColumns = `repeat(${state.cols}, var(--tile-size))`;
-    el.grid.style.gridTemplateRows = `repeat(${state.rows}, var(--tile-size))`;
-    el.colLabels.style.gridTemplateColumns = `repeat(${state.cols}, var(--tile-size))`;
+    el.grid.style.setProperty("--steps", String(state.cols));
+    el.grid.style.setProperty("--lanes", String(state.rows));
+    el.colLabels.style.setProperty("--steps", String(state.cols));
 
     for (let r = 0; r < state.rows; r++) {
       const hint = document.createElement("div");
@@ -498,13 +581,16 @@
       el.rowHints.appendChild(hint);
     }
 
-    for (let r = 0; r < state.rows; r++) {
-      for (let c = 0; c < state.cols; c++) {
+    // Step-major DOM order so screen readers start at Step 1 and progress upward
+    for (let c = 0; c < state.cols; c++) {
+      for (let r = 0; r < state.rows; r++) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tile";
         btn.dataset.row = String(r);
         btn.dataset.col = String(c);
+        btn.style.setProperty("--step", String(c + 1));
+        btn.style.setProperty("--lane", String(r + 1));
         btn.addEventListener("click", () => handleTilePick(r, c));
         el.grid.appendChild(btn);
       }
@@ -514,6 +600,7 @@
       const lbl = document.createElement("div");
       lbl.className = "col-label";
       lbl.dataset.col = String(c);
+      lbl.style.setProperty("--step", String(c + 1));
       lbl.textContent = String(c + 1);
       el.colLabels.appendChild(lbl);
     }
@@ -591,7 +678,7 @@
       }
 
       tile.disabled = !interactive;
-      tile.setAttribute("aria-label", `Row ${r + 1}, Column ${c + 1}, ${stateLabel}`);
+      tile.setAttribute("aria-label", `Step ${c + 1}, Tile ${r + 1}, ${stateLabel}`);
     });
 
     const labels = el.colLabels.querySelectorAll(".col-label");
@@ -674,7 +761,7 @@
       return;
     }
 
-    // Classic & Flash Peek: reset to column 1
+    // Classic & Flash Peek: reset to Step 1
     state.locked = true;
     if (tile) {
       tile.classList.remove("is-active");
@@ -685,12 +772,12 @@
 
     const resetMsg =
       col < state.bestCol
-        ? `Memory slip at Col ${col + 1} — back to Col 1`
+        ? `Memory slip at Step ${col + 1} — back to Step 1`
         : alreadyTriedWrong
-        ? `Repeated wrong tile at Col ${col + 1} — back to Col 1`
+        ? `Repeated wrong tile at Step ${col + 1} — back to Step 1`
         : col === 0
-        ? "Wrong tile — try Column 1 again"
-        : `Wrong tile at Col ${col + 1} — back to Col 1`;
+        ? "Wrong tile — try Step 1 again"
+        : `Wrong tile at Step ${col + 1} — back to Step 1`;
     showToast(resetMsg, 1400);
 
     scheduleTimeout(() => {
@@ -706,6 +793,7 @@
         el.grid.querySelectorAll(".is-resetting").forEach((t) => t.classList.remove("is-resetting"));
         updateHUD();
         updateTileStates();
+        scrollToMobileBottom(false);
         persistIfSeeded();
       }, 220);
     }, 520);
@@ -802,13 +890,18 @@
     return `${header}\n${modeLine}\n\n${gridLines.join("\n")}`;
   }
 
-  // --- Accessible Modals (inert backdrop + focus trap + focus restore) ---
+  // --- Accessible Modals & Bottom Sheet ---
   function getFocusable(container) {
     return Array.from(
       container.querySelectorAll(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
     ).filter((node) => !node.classList.contains("hidden") && node.offsetParent !== null);
+  }
+
+  function focusFirstActiveTile() {
+    const firstActive = el.grid.querySelector(".tile.is-active:not([disabled])");
+    if (firstActive) firstActive.focus();
   }
 
   function openModal(modalEl) {
@@ -835,11 +928,36 @@
     if (activeModal === modalEl) {
       activeModal = null;
       el.appShell.inert = false;
-      if (lastFocusedEl && typeof lastFocusedEl.focus === "function" && !lastFocusedEl.disabled) {
+      if (
+        lastFocusedEl &&
+        lastFocusedEl !== document.body &&
+        document.body.contains(lastFocusedEl) &&
+        typeof lastFocusedEl.focus === "function" &&
+        !lastFocusedEl.disabled
+      ) {
         lastFocusedEl.focus();
+      } else {
+        focusFirstActiveTile();
       }
       lastFocusedEl = null;
     }
+  }
+
+  function openModeSheet() {
+    syncModeButtons();
+    const isPractice = state.boardMode === "practice";
+    const hasPracticeProgress =
+      isPractice && !state.completed && (state.currentCol > 0 || state.mistakes > 0);
+    const isDeduction = state.ruleMode === "deduction";
+
+    el.sheetPracticeWarn.classList.toggle("hidden", !hasPracticeProgress);
+    el.sheetPracticeControls.classList.toggle("hidden", !isPractice);
+    el.sheetPracticeSize.value = el.practiceSizeSelect.value;
+    el.sheetBest.textContent = `${state.bestCol} / ${state.cols}`;
+    el.sheetRuns.textContent = String(state.attempts);
+    el.sheetRunsBox.classList.toggle("hidden", isDeduction);
+
+    openModal(el.modeSheet);
   }
 
   function openStatsModal(showWin = false) {
@@ -881,49 +999,68 @@
     openModal(el.statsModal);
   }
 
+  function switchBoardMode(mode, fromSheet = false) {
+    if (mode === state.boardMode) {
+      if (fromSheet) closeModal(el.modeSheet);
+      return;
+    }
+    state.boardMode = mode;
+    if (fromSheet) closeModal(el.modeSheet);
+    initGame(mode === "practice");
+  }
+
+  function switchRuleMode(rule, fromSheet = false) {
+    if (rule === state.ruleMode) {
+      if (fromSheet) closeModal(el.modeSheet);
+      return;
+    }
+    state.ruleMode = rule;
+    if (fromSheet) closeModal(el.modeSheet);
+    initGame(state.boardMode === "practice");
+  }
+
   // --- Event Listeners ---
+  el.mobileModeChip.addEventListener("click", () => openModeSheet());
+
   el.boardModeGroup.addEventListener("click", (e) => {
     const btn = e.target.closest(".seg-btn");
-    if (!btn) return;
-    const mode = btn.dataset.board;
-    if (mode === state.boardMode) return;
-
-    state.boardMode = mode;
-    el.boardModeGroup.querySelectorAll(".seg-btn").forEach((b) => {
-      const isAct = b === btn;
-      b.classList.toggle("active", isAct);
-      b.setAttribute("aria-pressed", String(isAct));
-    });
-    initGame(mode === "practice");
+    if (btn) switchBoardMode(btn.dataset.board, false);
   });
 
   el.ruleModeGroup.addEventListener("click", (e) => {
     const btn = e.target.closest(".seg-btn");
-    if (!btn) return;
-    const rule = btn.dataset.rule;
-    if (rule === state.ruleMode) return;
+    if (btn) switchRuleMode(btn.dataset.rule, false);
+  });
 
-    state.ruleMode = rule;
-    el.ruleModeGroup.querySelectorAll(".seg-btn").forEach((b) => {
-      const isAct = b === btn;
-      b.classList.toggle("active", isAct);
-      b.setAttribute("aria-pressed", String(isAct));
-    });
-    initGame(state.boardMode === "practice");
+  el.sheetBoardGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (btn) switchBoardMode(btn.dataset.board, true);
+  });
+
+  el.sheetRuleGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (btn) switchRuleMode(btn.dataset.rule, true);
   });
 
   el.practiceSizeSelect.addEventListener("change", () => {
+    el.sheetPracticeSize.value = el.practiceSizeSelect.value;
     if (state.boardMode === "practice") initGame(true);
   });
 
-  el.newBoardBtn.addEventListener("click", () => {
+  el.sheetPracticeSize.addEventListener("change", () => {
+    el.practiceSizeSelect.value = el.sheetPracticeSize.value;
+    closeModal(el.modeSheet);
+    if (state.boardMode === "practice") initGame(true);
+  });
+
+  el.newBoardBtn.addEventListener("click", () => initGame(true));
+
+  el.sheetNewBoardBtn.addEventListener("click", () => {
+    closeModal(el.modeSheet);
     initGame(true);
   });
 
-  el.shareInlineBtn.addEventListener("click", () => {
-    openStatsModal(true);
-  });
-
+  el.shareInlineBtn.addEventListener("click", () => openStatsModal(true));
   el.helpBtn.addEventListener("click", () => openModal(el.helpModal));
   el.statsBtn.addEventListener("click", () => openStatsModal(false));
 
@@ -934,7 +1071,7 @@
     });
   });
 
-  [el.helpModal, el.statsModal].forEach((backdrop) => {
+  [el.helpModal, el.statsModal, el.modeSheet].forEach((backdrop) => {
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeModal(backdrop);
     });
