@@ -7,18 +7,18 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app">
+  <div id="appShell" class="app">
     <header class="topbar">
       <div class="topbar-left">
-        <button id="helpBtn" class="icon-btn" aria-label="How to play" title="How to play">?</button>
+        <button id="helpBtn" class="icon-btn" aria-label="How to play">?</button>
       </div>
       <div class="brand">
         <h1>STEPDLE</h1>
         <span id="puzzleBadge" class="badge">Daily #1</span>
       </div>
       <div class="topbar-right">
-        <button id="statsBtn" class="icon-btn" aria-label="Statistics" title="Statistics">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="statsBtn" class="icon-btn" aria-label="Statistics">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="20" x2="18" y2="10"></line>
             <line x1="12" y1="20" x2="12" y2="4"></line>
             <line x1="6" y1="20" x2="6" y2="14"></line>
@@ -29,28 +29,30 @@
 
     <section class="controls-bar" aria-label="Game modes">
       <div class="segmented" id="boardModeGroup" role="group" aria-label="Board mode">
-        <button class="seg-btn active" data-board="daily">Daily <span>5×12</span></button>
-        <button class="seg-btn" data-board="survivor">Survivor <span>6×20</span></button>
-        <button class="seg-btn" data-board="practice">Practice</button>
+        <button type="button" class="seg-btn active" data-board="daily" aria-pressed="true">Daily <span>5×12</span></button>
+        <button type="button" class="seg-btn" data-board="survivor" aria-pressed="false">Survivor <span>6×20</span></button>
+        <button type="button" class="seg-btn" data-board="practice" aria-pressed="false">Practice</button>
       </div>
 
       <div class="segmented" id="ruleModeGroup" role="group" aria-label="Rule variant">
-        <button class="seg-btn active" data-rule="classic" title="Wrong tile hides board and resets to column 1">Classic</button>
-        <button class="seg-btn" data-rule="flash" title="Brief peek at start, then Classic reset rules">Flash Peek</button>
-        <button class="seg-btn" data-rule="deduction" title="Wrong tiles stay marked, no reset">Deduction</button>
+        <button type="button" class="seg-btn active" data-rule="classic" aria-pressed="true">Classic</button>
+        <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false">Flash Peek</button>
+        <button type="button" class="seg-btn" data-rule="deduction" aria-pressed="false">Deduction</button>
       </div>
     </section>
 
-    <section class="hud" aria-label="Current run stats">
+    <p id="ruleDesc" class="rule-desc" aria-live="polite">Wrong tile hides the board and resets you to Column 1.</p>
+
+    <section id="hud" class="hud" aria-label="Current run stats">
       <div class="hud-item">
         <span class="hud-label">Step</span>
         <span class="hud-value" id="hudStep">1 / 12</span>
       </div>
       <div class="hud-item">
         <span class="hud-label">Best</span>
-        <span class="hud-value accent" id="hudBest">0</span>
+        <span class="hud-value accent" id="hudBest">0 / 12</span>
       </div>
-      <div class="hud-item">
+      <div class="hud-item" id="hudRunsItem">
         <span class="hud-label">Runs</span>
         <span class="hud-value" id="hudAttempts">1</span>
       </div>
@@ -84,7 +86,7 @@
     </main>
 
     <footer class="footer-bar">
-      <div class="footer-left">
+      <div class="footer-left keyboard-only">
         <span class="hint-text">Keys <kbd>1</kbd>–<kbd id="maxKeyHint">5</kbd> pick a row in the active column</span>
       </div>
       <div class="footer-actions">
@@ -93,8 +95,8 @@
           <option value="6x20">6×20 (Survivor)</option>
           <option value="4x8">4×8 (Quick)</option>
         </select>
-        <button id="newBoardBtn" class="btn secondary hidden">New Board</button>
-        <button id="shareInlineBtn" class="btn primary hidden">Share Result</button>
+        <button type="button" id="newBoardBtn" class="btn secondary hidden">New Board</button>
+        <button type="button" id="shareInlineBtn" class="btn primary hidden">Share Result</button>
       </div>
     </footer>
   </div>
@@ -104,12 +106,12 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="helpTitle">How to Play</h2>
-        <button class="close-btn" data-close="helpModal" aria-label="Close">&times;</button>
+        <button type="button" class="close-btn" data-close="helpModal" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
-        <p>Cross the grid from <strong>Column 1</strong> to the finish. Every column hides <strong>one safe green tile</strong>, always within <strong>±1 row</strong> of the previous safe tile (adjacent stepping stones).</p>
+        <p>Cross the grid from <strong>Column 1</strong> to the finish. Every column hides <strong>one safe green tile</strong>, always within <strong>±1 row</strong> of the previous safe tile.</p>
         <ul class="rules-list">
-          <li><strong>Classic (Starter):</strong> Pick the safe tile to advance. Hit a wrong tile and the board hides—sending you back to Column 1 to replay from memory.</li>
+          <li><strong>Classic:</strong> Pick the safe tile to advance. Hit a wrong tile and the board hides—sending you back to Column 1 to replay from memory.</li>
           <li><strong>Flash Peek:</strong> Get a one-time preview of the safe path at the start, then play by Classic reset rules.</li>
           <li><strong>Deduction:</strong> Wrong tiles stay marked red and you remain on the same column—no memory reset.</li>
         </ul>
@@ -119,7 +121,7 @@
           <div class="legend-item"><span class="swatch wrong">✕</span> Wrong tile</div>
           <div class="legend-item"><span class="swatch active"></span> Active column</div>
         </div>
-        <p class="small-note">Keyboard: press <kbd>1</kbd>–<kbd>6</kbd> to step on that row in the active column.</p>
+        <p class="small-note keyboard-only">Keyboard: press <kbd>1</kbd>–<kbd id="helpMaxKey">5</kbd> to step on that row in the active column.</p>
       </div>
     </div>
   </div>
@@ -129,7 +131,7 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="statsTitle">Statistics</h2>
-        <button class="close-btn" data-close="statsModal" aria-label="Close">&times;</button>
+        <button type="button" class="close-btn" data-close="statsModal" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <div id="winBanner" class="win-banner hidden">
@@ -160,7 +162,7 @@
           <div class="share-label">Column Misses (Spoiler-Free)</div>
           <pre id="sharePreview" class="share-preview"></pre>
           <div class="share-actions">
-            <button id="copyShareBtn" class="btn primary full">Copy Share Card</button>
+            <button type="button" id="copyShareBtn" class="btn primary full">Copy Share Card</button>
           </div>
         </div>
       </div>
