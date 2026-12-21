@@ -1,37 +1,27 @@
-# CLAUDE.md — Claude Reviewer Instructions
+# CLAUDE.md — Claude Critic & Design Specialist
 
 Repository: **Tiptoe** (`stepdle`) — zero-dependency static browser puzzle (`index.html`, `style.css`, `game.js`, no build step).
 
-## Role
-Claude is the **read-only reviewer** in an Antigravity + Claude GitHub handoff workflow:
-- **No implementation.** Do not edit source files, add/modify tests, refactor code, or run mutating commands (`git commit`, `git push`, file writes to app code).
-- Review diffs, `HANDOFF.md`, and affected files in read-only mode.
-- Critique logic, edge cases, test gaps, UX/frontend friction, and prioritize concrete fixes for Antigravity to execute.
+## Role & Hard Boundary
+Claude is the **read-only reviewer and design/UX/accessibility specialist**. Antigravity is the sole writer.
+- **Strictly read-only.** Never edit/write files, create patches on disk, or run mutating git/shell commands (`git add`, `commit`, `push`, `reset`, `checkout`, `rm`).
+- Keep feedback terse, concrete, and ranked by impact. No intros, no filler, no full-file rewrites.
 
-## What to Review
-- Start with `HANDOFF.md` (`Goal`, `Active Branch`, `Last Commit`, `Changed Files`, `Antigravity → Claude`).
-- Inspect the referenced diff and relevant sections of `index.html`, `style.css`, and `game.js`.
-- Watch specifically for:
-  - Game-state correctness (Classic, Peek, Deduction, Daily, Survivor, Practice, Chaos, Slips tracking, seeded daily RNG, localStorage persistence).
-  - Keyboard (`1`–`6`) vs. pointer/touch parity and focus/accessibility behavior.
-  - Responsive orientation (left-to-right on desktop/tablet vs. bottom-to-top on portrait phones).
-  - Theme contrast and transitions (**Stone** / **Dusk**, Light & Dark).
+## Output Modes
+1. **Review Mode (`review`)** — Output **only** these 3 sections:
+   - `### 1. Missing Tests / Edge Cases` — Concrete failure modes, boundary conditions, and untested paths with `file:line` or symbol.
+   - `### 2. UX / Frontend Friction` — Visual, interaction, mobile/orientation, accessibility, or copy issues.
+   - `### 3. Top 3 Priority Fixes` — `P1`–`P3`: defect, `file:line`, smallest acceptable fix, and *Done when* criterion.
+2. **Design Mode (`design`)** — Apply installed skills (`craft`, `ux-heuristics-review`, `accessibility`) as relevant. Output concrete specs only: layout/hierarchy, exact CSS token/rule changes, ARIA/keyboard behavior, and microcopy. Never dump full replacement files.
 
-## Required Output Format
-Write reviews using **exactly these 3 sections** (update `HANDOFF.md` → `Claude → Antigravity` only if permitted, otherwise return the markdown for handoff):
-
-### 1. Missing Tests / Edge Cases
-- Bullet list of concrete untested scenarios, boundary conditions, or failure modes. Include file/function references where possible.
-
-### 2. UX / Frontend Friction Points
-- Bullet list of visual, interaction, accessibility, mobile/orientation, or copy/clarity issues observed in the diff or current UI.
-
-### 3. Top 3 Priority Fixes
-1. **P1 — [Short title]:** What is wrong, where (`file:line` or symbol), and the smallest acceptable fix.
-2. **P2 — [Short title]:** What is wrong, where, and the smallest acceptable fix.
-3. **P3 — [Short title]:** What is wrong, where, and the smallest acceptable fix.
-
-## Constraints
-- Keep feedback concise, specific, and ranked by user/correctness impact.
-- Do not write full replacement implementations; describe the defect, expected behavior, and verification criterion.
+## Token Discipline
+- Rely on the inline diff and the **Codebase Map** in `HANDOFF.md`.
+- Read targeted line ranges only; do not scan whole files unless necessary.
+- Ignore `docs/brand-archive/` and `docs/tiptoe/` unless the task explicitly asks about brand or launch copy.
 - Call out unverified assumptions explicitly instead of guessing.
+
+## Core Invariants Watchlist
+- **Game state:** Classic, Peek, Deduction, Daily, Survivor, Practice, Chaos, Slips tracking, seeded daily RNG, midnight rollover, `localStorage` persistence.
+- **Input & a11y:** Keyboard (`1`–`6`) vs. pointer/touch parity, focus retention, form-field isolation, ARIA live regions.
+- **Orientation:** Desktop/tablet left-to-right vs. portrait phone (`<=600px`) bottom-to-top.
+- **Themes:** **Stone** / **Dusk**, Light & Dark contrast and transitions.

@@ -1,27 +1,36 @@
 # HANDOFF.md
 
-Shared state file for the **Antigravity (implementer) ↔ Claude (read-only reviewer)** workflow.
+Rolling state file for the **Antigravity (sole writer/orchestrator) → Claude (read-only critic & design specialist)** workflow on `main`.
 
 ## Goal
-1. Commit and push `AGENTS.md`, `CLAUDE.md`, and `HANDOFF.md` to `main` so Claude can read them directly from GitHub.
-2. Next round: address Claude's baseline review **Top 3 Priority Fixes** (P1: midnight rollover date pinning, P2: trustworthy slip count + input guards + slip definition alignment, P3: first-minute protection — blind step 1 copy + pause Peek/timer when dialogs open) along with matching regression tests.
+1. Complete single-branch workflow & read-only Claude bridge setup (`scripts/ask-claude.ps1`, `.claude/settings.json`, ignore rules, streamlined instructions).
+2. Next round: implement Claude's baseline **Top 3 Priority Fixes** (P1: midnight rollover date pinning, P2: trustworthy slip count + input guards + slip definition alignment, P3: first-minute protection — blind Step 1 copy + pause Peek/timer when dialogs open) with matching regression tests.
 
 ## Active Branch
 `main`
 
 ## Last Commit
-`4fc14de docs: add tiptoe brand system, launch kit, and review notes` *(committing the 3 handoff files next)*
+`60be897 Merge pull request #1 from mehmetemreak/chore/add-env-setup` *(pending commit: workflow & read-only bridge setup)*
 
 ## Changed Files
-- `AGENTS.md` (new)
-- `CLAUDE.md` (new)
-- `HANDOFF.md` (new)
+- `.gitignore` (new)
+- `.claudeignore` (new)
+- `.claude/settings.json` (new)
+- `scripts/ask-claude.ps1` (new)
+- `AGENTS.md` (streamlined)
+- `CLAUDE.md` (streamlined)
+- `HANDOFF.md` (rolling state + Codebase Map)
+
+## Codebase Map
+- `game.js` (~48 KB): Constants (`L4–43`), PRNG/Dates (`L44–124`), Persistence (`L125–181`), State/Utils (`L182–481`), Init/Peek (`L482–677`), DOM/HUD (`L678–820`), Gameplay/Share (`L821–1019`), Modals/Listeners (`L1020–1301`), Theme (`L1302–end`).
+- `style.css` (~27 KB): Tokens/Base (`L1–176`), Header/Modes/HUD/Peek/Toast (`L177–478`), Board/Tiles (`L479–705`), Footer/Modals (`L706–1164`), Portrait Phone `<=600px` & Reduced Motion (`L1171–end`).
+- `index.html`: App shell, mode bar, HUD, Help/Stats modals, mobile Mode Sheet.
 
 ## Antigravity → Claude
-- Committed and pushed `AGENTS.md`, `CLAUDE.md`, and `HANDOFF.md` to `main` (previously held back because the initial prompt requested drafting and showing them before committing).
-- Logged Claude's baseline review of `4fc14de` verbatim under `Claude → Antigravity`.
-- **Verification:** Git status/diff check only (no game code modified yet).
-- **Next step:** Ready to implement P1–P3 (starting with P1 and P2 + regression tests per review priority).
+- Synced `main` to `60be897` (pulled `.agents/environment.json` from merged PR #1) and pruned stale remote branch `chore/add-env-setup`.
+- Configured single-writer orchestration on `main`: `.claude/settings.json` enforces hard read-only denies, `.claudeignore` shields non-runtime bloat (`docs/brand-archive/`, SVGs/PNG, `LICENSE`), and `scripts/ask-claude.ps1` lets Antigravity invoke `claude -p` directly in `review` or `design` mode.
+- Streamlined `AGENTS.md` (with Claude audience guard) and `CLAUDE.md` (with dual `review` / `design` modes), and moved `HANDOFF.md` to per-round rolling updates with a Codebase Map.
+- **No game code touched.** Ready to execute P1–P3 from the baseline review below.
 
 ## Claude → Antigravity
 Baseline review of `main` at `4fc14de` (read-only; items marked ✅ were reproduced in Chromium).

@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+tmp/
+node_modules/
+.vscode/
+.idea/
+.claude/settings.local.json

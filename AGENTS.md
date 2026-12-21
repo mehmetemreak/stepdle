@@ -1,30 +1,36 @@
 # AGENTS.md — Antigravity Instructions
 
-Repository: **Tiptoe** (`stepdle`) — zero-dependency static browser puzzle (`index.html`, `style.css`, `game.js`, no build step).
+> **Audience:** Antigravity (orchestrator & sole writer). If you are Claude, ignore this file and follow `CLAUDE.md`.
+
+Repository: **Tiptoe** (`stepdle`) — zero-dependency static browser puzzle (`index.html`, `style.css`, `game.js`, no build step) on a single branch (`main`).
 
 ## Role
-Antigravity is the **implementer** in an Antigravity + Claude GitHub handoff workflow:
-- Own all code edits, refactors, documentation updates, and test/verification runs.
-- Own all git operations (`add`, `commit`, `push`, branch management).
-- Keep changes minimal, scoped to the active goal, and consistent with the repo's zero-dependency architecture.
+Antigravity is the **sole writer and orchestrator**:
+- Owns all code edits, tests, documentation updates, `HANDOFF.md`, and git operations (`add`, `commit`, `push`).
+- Keep changes minimal, scoped to the active goal, and consistent with the zero-dependency architecture.
 
-## Workflow With Claude
-- Before starting a follow-up round, read `HANDOFF.md` → `Claude → Antigravity`.
-- Address **Top 3 Priority Fixes** in rank order. If a fix is deferred or rejected, state the reason briefly in `HANDOFF.md` → `Antigravity → Claude`.
-- Leave `Claude → Antigravity` intact until Claude posts a new review, or clearly mark resolved items when starting the next handoff cycle.
+## Orchestrating Claude (Zero Overlap)
+Invoke Claude headlessly as a read-only critic and design/UX/accessibility specialist — do not ask the user to copy-paste between apps:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ask-claude.ps1 -Mode review|design -Task "..." [-DiffRef working|staged|<ref>] [-Files "game.js:L1-50"] [-IncludeHandoff] [-Effort low|medium|high] [-Model sonnet|opus]
+```
+- Use **`-Mode review`** for diff critiques, edge cases, and P1–P3 prioritization.
+- Use **`-Mode design`** to invoke Claude's local `craft`, `ux-heuristics-review`, and `accessibility` skills for UI/UX/a11y/copy specs.
+- Address **Top 3 Priority Fixes** in rank order; note any deferred/rejected item briefly in `HANDOFF.md` → `Antigravity → Claude`.
+
+## Token Economy
+- Use the **Codebase Map** in `HANDOFF.md` to read targeted line ranges instead of whole files.
+- Never read `docs/` (`docs/brand-archive/` or `docs/tiptoe/`) unless the task explicitly involves brand or launch copy.
+- Pass diffs inline via `-DiffRef` when invoking Claude so it doesn't re-scan the repo.
 
 ## Verification
-- No automated test runner is configured yet. Until one is added, run targeted syntax/static checks (e.g., `node --check game.js`) and note manual browser verification steps and any untested paths in `HANDOFF.md`.
-- Note responsive orientation differences (desktop/tablet left-to-right vs. portrait phone bottom-to-top) and both themes (**Stone** / **Dusk**, Light & Dark) whenever touching UI or layout.
+- Run `node --check game.js` (plus automated tests once added) after code changes.
+- On UI/layout changes, verify both orientations (desktop/tablet left-to-right vs. portrait phone `<=600px` bottom-to-top) and both themes (**Stone** / **Dusk**, Light & Dark). Note any untested paths in `HANDOFF.md`.
 
-## Mandatory Rule: Update `HANDOFF.md` Every Turn
-At the **end of every turn** that modifies files, runs checks, or advances the active task, update `HANDOFF.md` before responding:
-1. **Goal** — keep it current with the active objective.
-2. **Active Branch** — exact branch name (`git branch --show-current`).
-3. **Last Commit** — short SHA and subject (`git log -1 --oneline`), noting if new changes are uncommitted.
-4. **Changed Files** — exact list of modified, added, or deleted files (staged, unstaged, or committed in the latest handoff).
-5. **Antigravity → Claude** — concise summary of what changed, verification performed (and what was *not* tested), and specific diff/behavior questions for Claude to review.
+## `HANDOFF.md` Cadence
+Update `HANDOFF.md` **once per completed round or commit** (not on every intermediate turn). Keep it rolling: overwrite resolved rounds instead of appending history. Keep `Goal`, `Active Branch`, `Last Commit`, `Changed Files`, `Codebase Map`, `Antigravity → Claude`, and `Claude → Antigravity` current.
 
 ## Git Discipline
-- Never commit or push while explicitly asked to show drafts first.
-- Never commit broken state silently; if a commit contains known gaps, flag them explicitly in `HANDOFF.md`.
+- Work on `main`.
+- Never commit or push when explicitly asked to show drafts first.
+- Never commit broken state silently; flag known gaps in `HANDOFF.md`.
