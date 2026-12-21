@@ -582,21 +582,30 @@
   }
 
   function runFlashPeek() {
-    state.peeked = true;
     state.peeking = true;
     state.locked = true;
-    persistIfSeeded();
 
     applyPeekFit();
     el.boardScroll.scrollLeft = 0;
 
     const token = gameToken;
     const totalMs = Math.max(2500, state.cols * 200);
+    const readyMs = 2000;
+    const readyStart = performance.now();
+    const readyTitle = isChaosActive() ? "Chaos — get ready…" : "Peek — get ready…";
 
     el.peekBarWrap.classList.remove("hidden");
+    el.peekLabel.classList.add("is-ready");
+    el.peekFill.classList.add("is-ready");
+    el.peekLabel.innerHTML = `${readyTitle} <span id="peekSeconds">2</span>`;
+    el.peekSeconds = document.getElementById("peekSeconds");
+    el.peekFill.style.width = "100%";
 
     const startReveal = () => {
       if (token !== gameToken) return;
+      state.peeked = true;
+      persistIfSeeded();
+
       el.peekLabel.classList.remove("is-ready");
       el.peekFill.classList.remove("is-ready");
       el.peekLabel.innerHTML = 'Memorize the path… <span id="peekSeconds"></span>';
@@ -638,35 +647,23 @@
       }, 50);
     };
 
-    if (isChaosActive()) {
-      const readyMs = 2000;
-      const readyStart = performance.now();
-      el.peekLabel.classList.add("is-ready");
-      el.peekFill.classList.add("is-ready");
-      el.peekLabel.innerHTML = 'Chaos — get ready… <span id="peekSeconds">2</span>';
-      el.peekSeconds = document.getElementById("peekSeconds");
-      el.peekFill.style.width = "100%";
+    peekInterval = setInterval(() => {
+      if (token !== gameToken) {
+        clearInterval(peekInterval);
+        peekInterval = null;
+        return;
+      }
+      const elapsed = performance.now() - readyStart;
+      const remaining = Math.max(0, readyMs - elapsed);
+      el.peekFill.style.width = `${(remaining / readyMs) * 100}%`;
+      el.peekSeconds.textContent = String(Math.ceil(remaining / 1000));
 
-      peekInterval = setInterval(() => {
-        if (token !== gameToken) {
-          clearInterval(peekInterval);
-          peekInterval = null;
-          return;
-        }
-        const elapsed = performance.now() - readyStart;
-        const remaining = Math.max(0, readyMs - elapsed);
-        el.peekFill.style.width = `${(remaining / readyMs) * 100}%`;
-        el.peekSeconds.textContent = String(Math.ceil(remaining / 1000));
-
-        if (remaining <= 0) {
-          clearInterval(peekInterval);
-          peekInterval = null;
-          startReveal();
-        }
-      }, 50);
-    } else {
-      startReveal();
-    }
+      if (remaining <= 0) {
+        clearInterval(peekInterval);
+        peekInterval = null;
+        startReveal();
+      }
+    }, 50);
   }
 
   // --- DOM Construction (DOM order stays Step 1 -> Step N) ---
