@@ -173,8 +173,9 @@
     bestCol: 0,
     attempts: 1,
     mistakes: 0,
-    slips: 0, // memory errors: step < bestCol OR repeating a known-wrong tile
+    slips: 0, // memory errors: step < bestCol OR repeating a known-wrong tile (or any miss in Peek)
     colMisses: [],
+    colSlips: [],
     triedWrong: {}, // { [step]: number[] } wrong tiles already tried per step
     eliminated: {}, // for deduction mode: { "r,c": true }
     peeked: false,
@@ -403,6 +404,7 @@
       mistakes: state.mistakes,
       slips: state.slips,
       colMisses: state.colMisses,
+      colSlips: state.colSlips,
       triedWrong: state.triedWrong,
       eliminated: state.eliminated,
       peeked: state.peeked,
@@ -479,6 +481,10 @@
         state.mistakes = cached.mistakes;
         state.slips = cached.slips || 0;
         state.colMisses = cached.colMisses;
+        state.colSlips =
+          Array.isArray(cached.colSlips) && cached.colSlips.length === cols
+            ? cached.colSlips
+            : new Array(cols).fill(0);
         state.triedWrong = cached.triedWrong || {};
         state.eliminated = cached.eliminated || {};
         state.peeked = Boolean(cached.peeked);
@@ -531,6 +537,7 @@
     state.mistakes = 0;
     state.slips = 0;
     state.colMisses = new Array(cols).fill(0);
+    state.colSlips = new Array(cols).fill(0);
     state.triedWrong = {};
     state.eliminated = {};
     state.peeked = false;
@@ -762,10 +769,14 @@
     // Wrong tile
     const triedInCol = state.triedWrong[col] || [];
     const alreadyTriedWrong = triedInCol.includes(row);
-    const isMemorySlip = col < state.bestCol || alreadyTriedWrong;
+    const isMemorySlip =
+      state.ruleMode === "flash" || col < state.bestCol || alreadyTriedWrong;
 
     state.mistakes += 1;
-    if (isMemorySlip) state.slips += 1;
+    if (isMemorySlip) {
+      state.slips += 1;
+      state.colSlips[col] += 1;
+    }
     state.colMisses[col] += 1;
     if (!alreadyTriedWrong) {
       state.triedWrong[col] = [...triedInCol, row];
@@ -795,12 +806,14 @@
     updateHUD();
 
     const resetMsg =
-      col < state.bestCol
+      col === 0 && !isMemorySlip
+        ? "Wrong tile. Try Step 1 again."
+        : col === 0 && isMemorySlip
+        ? "Slip at Step 1. Try Step 1 again."
+        : col < state.bestCol || state.ruleMode === "flash"
         ? `Slip at Step ${col + 1}. Back to Step 1.`
         : alreadyTriedWrong
         ? `Repeated wrong tile at Step ${col + 1}. Back to Step 1.`
-        : col === 0
-        ? "Wrong tile. Try Step 1 again."
         : `Wrong tile at Step ${col + 1}. Back to Step 1.`;
     showToast(resetMsg, 1400);
 
@@ -898,11 +911,11 @@
       modeLine = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${slipBadge} · ${formatTime(state.elapsedSec)}`;
     }
 
-    const squares = state.colMisses.map((m) => {
+    const squares = state.colMisses.map((m, c) => {
+      if (state.ruleMode !== "deduction" && state.colSlips[c] > 0) return "🟥";
       if (m === 0) return "🟩";
       if (m === 1) return "🟨";
-      if (m === 2) return "🟧";
-      return "🟥";
+      return "🟧";
     });
 
     const gridLines = [];
