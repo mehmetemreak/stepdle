@@ -1,0 +1,9 @@
+{
+  "install": "test -f index.html && test -f style.css && test -f game.js && node --check game.js",
+  "terminals": [
+    {
+      "name": "Dev Server",
+      "command": "python3 -m http.server 8000"
+    }
+  ]
+}
