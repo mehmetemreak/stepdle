@@ -378,6 +378,11 @@ body {
   opacity: 0.55;
 }
 
+.tile.is-unreachable {
+  opacity: 0.25;
+  cursor: default;
+}
+
 .tile.is-safe {
   background: var(--safe);
   border-color: var(--safe-bright);

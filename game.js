@@ -2,9 +2,9 @@
   "use strict";
 
   // --- Constants & Config ---
-  const EPOCH_DATE = new Date(2026, 11, 21); // Dec 21, 2026 = Puzzle #1
-  const STORAGE_STATS_KEY = "stepdle_stats_v1";
-  const STORAGE_DAILY_KEY = "stepdle_daily_state_v1";
+  const EPOCH_UTC_MS = Date.UTC(2026, 11, 21); // Dec 21, 2026 = Puzzle #1
+  const STORAGE_STATS_KEY = "stepdle_stats_v2";
+  const STORAGE_DAILY_KEY = "stepdle_daily_state_v2";
 
   const BOARD_PRESETS = {
     daily: { rows: 5, cols: 12, label: "Daily" },
@@ -39,26 +39,46 @@
     };
   }
 
-  function getTodayKey() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    const d = String(now.getDate()).padStart(2, "0");
+  function formatDateKey(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
+  }
+
+  function getTodayKey() {
+    return formatDateKey(new Date());
+  }
+
+  function getYesterdayKey() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return formatDateKey(d);
   }
 
   function getPuzzleNumber() {
     const now = new Date();
-    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const diffDays = Math.floor((todayMidnight - EPOCH_DATE) / 86400000);
+    const todayUtcMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((todayUtcMs - EPOCH_UTC_MS) / 86400000);
     return Math.max(1, diffDays + 1);
   }
 
+  // Adjacent-row stepping-stone path: |path[c] - path[c-1]| <= 1
   function generatePath(rows, cols, seedStr) {
     const rng = seedStr ? mulberry32(hashSeed(seedStr)) : Math.random;
     const path = [];
     for (let c = 0; c < cols; c++) {
-      path.push(Math.floor(rng() * rows));
+      if (c === 0) {
+        path.push(Math.floor(rng() * rows));
+      } else {
+        const prev = path[c - 1];
+        const candidates = [];
+        for (let dr = -1; dr <= 1; dr++) {
+          const r = prev + dr;
+          if (r >= 0 && r < rows) candidates.push(r);
+        }
+        path.push(candidates[Math.floor(rng() * candidates.length)]);
+      }
     }
     return path;
   }
@@ -67,15 +87,18 @@
   function loadStats() {
     try {
       const raw = localStorage.getItem(STORAGE_STATS_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!parsed.bestByMode) parsed.bestByMode = {};
+        return parsed;
+      }
     } catch (_) {}
     return {
       played: 0,
       dailyStreak: 0,
       maxStreak: 0,
       lastDailyDate: null,
-      bestAttemptsDaily: null,
-      bestAttemptsSurvivor: null,
+      bestByMode: {},
     };
   }
 
@@ -83,6 +106,16 @@
     try {
       localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(stats));
     } catch (_) {}
+  }
+
+  function getEffectiveStreak(stats) {
+    if (!stats.lastDailyDate) return 0;
+    const today = getTodayKey();
+    const yesterday = getYesterdayKey();
+    if (stats.lastDailyDate === today || stats.lastDailyDate === yesterday) {
+      return stats.dailyStreak;
+    }
+    return 0;
   }
 
   function loadDailyCache() {
@@ -118,8 +151,10 @@
     bestCol: 0,
     attempts: 1,
     mistakes: 0,
+    slips: 0, // memory errors on previously solved columns (col < bestCol)
     colMisses: [],
     eliminated: {}, // for deduction mode: { "r,c": true }
+    peeked: false,
     completed: false,
     locked: false,
     peeking: false,
@@ -128,9 +163,11 @@
     practiceSeed: 0,
   };
 
+  let gameToken = 0;
   let timerInterval = null;
   let peekInterval = null;
   let toastTimeout = null;
+  let pendingTimeouts = [];
 
   // --- DOM Elements ---
   const el = {
@@ -140,6 +177,7 @@
     hudStep: document.getElementById("hudStep"),
     hudBest: document.getElementById("hudBest"),
     hudAttempts: document.getElementById("hudAttempts"),
+    hudMissLabel: document.getElementById("hudMissLabel"),
     hudMistakes: document.getElementById("hudMistakes"),
     hudTime: document.getElementById("hudTime"),
     peekBarWrap: document.getElementById("peekBarWrap"),
@@ -165,6 +203,7 @@
     statStreak: document.getElementById("statStreak"),
     statMaxStreak: document.getElementById("statMaxStreak"),
     statBestAttempts: document.getElementById("statBestAttempts"),
+    statBestLabel: document.getElementById("statBestLabel"),
     shareSection: document.getElementById("shareSection"),
     sharePreview: document.getElementById("sharePreview"),
     copyShareBtn: document.getElementById("copyShareBtn"),
@@ -186,6 +225,17 @@
     }, duration);
   }
 
+  function scheduleTimeout(fn, ms) {
+    const token = gameToken;
+    const id = setTimeout(() => {
+      pendingTimeouts = pendingTimeouts.filter((t) => t !== id);
+      if (token !== gameToken) return;
+      fn();
+    }, ms);
+    pendingTimeouts.push(id);
+    return id;
+  }
+
   function stopTimers() {
     if (timerInterval) {
       clearInterval(timerInterval);
@@ -195,12 +245,16 @@
       clearInterval(peekInterval);
       peekInterval = null;
     }
+    pendingTimeouts.forEach((id) => clearTimeout(id));
+    pendingTimeouts = [];
   }
 
   function startTimer() {
     if (timerInterval || state.completed) return;
     state.started = true;
+    const token = gameToken;
     timerInterval = setInterval(() => {
+      if (token !== gameToken) return;
       if (!state.completed && !state.peeking) {
         state.elapsedSec += 1;
         el.hudTime.textContent = formatTime(state.elapsedSec);
@@ -217,6 +271,12 @@
     return state.boardMode === "daily" || state.boardMode === "survivor";
   }
 
+  function isRowReachable(row, col) {
+    if (col === 0) return true;
+    const prevRow = state.path[col - 1];
+    return Math.abs(row - prevRow) <= 1;
+  }
+
   function persistIfSeeded() {
     if (!isSeededDaily()) return;
     saveDailyModeState(getCacheKey(), {
@@ -224,8 +284,10 @@
       bestCol: state.bestCol,
       attempts: state.attempts,
       mistakes: state.mistakes,
+      slips: state.slips,
       colMisses: state.colMisses,
       eliminated: state.eliminated,
+      peeked: state.peeked,
       completed: state.completed,
       elapsedSec: state.elapsedSec,
     });
@@ -233,6 +295,7 @@
 
   // --- Board Initialization ---
   function initGame(forceNewPractice = false) {
+    gameToken += 1;
     stopTimers();
     el.peekBarWrap.classList.add("hidden");
 
@@ -256,7 +319,7 @@
     const puzzleNum = getPuzzleNumber();
 
     if (isSeededDaily()) {
-      const seedStr = `stepdle:${todayKey}:${state.boardMode}:${state.ruleMode}`;
+      const seedStr = `stepdle-v2:${todayKey}:${state.boardMode}:${state.ruleMode}`;
       state.path = generatePath(rows, cols, seedStr);
 
       const cached = loadDailyCache()[getCacheKey()];
@@ -265,8 +328,10 @@
         state.bestCol = cached.bestCol;
         state.attempts = cached.attempts;
         state.mistakes = cached.mistakes;
+        state.slips = cached.slips || 0;
         state.colMisses = cached.colMisses;
         state.eliminated = cached.eliminated || {};
+        state.peeked = Boolean(cached.peeked);
         state.completed = Boolean(cached.completed);
         state.elapsedSec = cached.elapsedSec || 0;
       } else {
@@ -286,7 +351,6 @@
       el.puzzleBadge.textContent = `Practice ${rows}×${cols}`;
     }
 
-    // Toggle practice-only UI
     const isPractice = state.boardMode === "practice";
     el.practiceSizeSelect.classList.toggle("hidden", !isPractice);
     el.newBoardBtn.classList.toggle("hidden", !isPractice);
@@ -298,14 +362,8 @@
     updateTileStates();
     el.shareInlineBtn.classList.toggle("hidden", !state.completed);
 
-    // Trigger Flash Peek if applicable and not already started/completed
-    if (
-      state.ruleMode === "flash" &&
-      !state.completed &&
-      state.currentCol === 0 &&
-      state.mistakes === 0 &&
-      state.attempts === 1
-    ) {
+    // Trigger Flash Peek once per board (persisted so reload cannot replay it)
+    if (state.ruleMode === "flash" && !state.completed && !state.peeked) {
       runFlashPeek();
     }
   }
@@ -315,22 +373,27 @@
     state.bestCol = 0;
     state.attempts = 1;
     state.mistakes = 0;
+    state.slips = 0;
     state.colMisses = new Array(cols).fill(0);
     state.eliminated = {};
+    state.peeked = false;
     state.completed = false;
     state.elapsedSec = 0;
   }
 
   function runFlashPeek() {
+    state.peeked = true;
     state.peeking = true;
     state.locked = true;
+    persistIfSeeded();
+
+    const token = gameToken;
     const totalMs = state.cols >= 16 ? 4000 : 2500;
     const startTs = performance.now();
 
     el.peekBarWrap.classList.remove("hidden");
     el.peekFill.style.width = "100%";
 
-    // Reveal all safe tiles temporarily
     for (let c = 0; c < state.cols; c++) {
       const tile = getTileEl(state.path[c], c);
       if (tile) {
@@ -340,6 +403,11 @@
     }
 
     peekInterval = setInterval(() => {
+      if (token !== gameToken) {
+        clearInterval(peekInterval);
+        peekInterval = null;
+        return;
+      }
       const elapsed = performance.now() - startTs;
       const remaining = Math.max(0, totalMs - elapsed);
       const pct = (remaining / totalMs) * 100;
@@ -406,7 +474,15 @@
     el.hudStep.textContent = `${displayStep} / ${state.cols}`;
     el.hudBest.textContent = `${state.bestCol} / ${state.cols}`;
     el.hudAttempts.textContent = String(state.attempts);
-    el.hudMistakes.textContent = String(state.mistakes);
+
+    if (state.ruleMode === "deduction") {
+      el.hudMissLabel.textContent = "Misses";
+      el.hudMistakes.textContent = String(state.mistakes);
+    } else {
+      el.hudMissLabel.textContent = "Slips";
+      el.hudMistakes.textContent = String(state.slips);
+    }
+
     el.hudTime.textContent = formatTime(state.elapsedSec);
   }
 
@@ -419,6 +495,7 @@
       tile.classList.remove(
         "is-active",
         "is-future",
+        "is-unreachable",
         "is-safe",
         "is-wrong",
         "is-peek",
@@ -432,7 +509,9 @@
           tile.textContent = "✓";
         }
       } else if (c === state.currentCol && !state.completed) {
-        if (state.ruleMode === "deduction" && state.eliminated[`${r},${c}`]) {
+        if (!isRowReachable(r, c)) {
+          tile.classList.add("is-unreachable");
+        } else if (state.ruleMode === "deduction" && state.eliminated[`${r},${c}`]) {
           tile.classList.add("is-eliminated");
           tile.textContent = "✕";
         } else {
@@ -457,7 +536,6 @@
       }
     });
 
-    // Keep active column scrolled into view on narrow viewports
     if (!state.completed) {
       const activeLbl = el.colLabels.querySelector(`.col-label[data-col="${state.currentCol}"]`);
       if (activeLbl) {
@@ -470,6 +548,7 @@
   function handleTilePick(row, col) {
     if (state.locked || state.completed || state.peeking) return;
     if (col !== state.currentCol) return;
+    if (!isRowReachable(row, col)) return;
     if (state.ruleMode === "deduction" && state.eliminated[`${row},${col}`]) return;
 
     if (!state.started) startTimer();
@@ -494,7 +573,9 @@
     }
 
     // Wrong tile
+    const isMemorySlip = col < state.bestCol;
     state.mistakes += 1;
+    if (isMemorySlip) state.slips += 1;
     state.colMisses[col] += 1;
 
     if (state.ruleMode === "deduction") {
@@ -505,7 +586,7 @@
       }
       updateHUD();
       persistIfSeeded();
-      setTimeout(() => {
+      scheduleTimeout(() => {
         updateTileStates();
       }, 260);
       return;
@@ -520,20 +601,20 @@
     }
     updateHUD();
 
-    const resetMsg =
-      col === 0
-        ? "Wrong tile — try Column 1 again"
-        : `Slipped at Column ${col + 1} — back to Column 1`;
+    const resetMsg = isMemorySlip
+      ? `Memory slip at Col ${col + 1} — back to Col 1`
+      : col === 0
+      ? "Wrong tile — try Column 1 again"
+      : `Frontier miss at Col ${col + 1} — back to Col 1`;
     showToast(resetMsg, 1400);
 
-    setTimeout(() => {
-      // Animate previously cleared safe tiles flipping back
+    scheduleTimeout(() => {
       for (let c = 0; c < state.currentCol; c++) {
         const safeTile = getTileEl(state.path[c], c);
         if (safeTile) safeTile.classList.add("is-resetting");
       }
 
-      setTimeout(() => {
+      scheduleTimeout(() => {
         state.currentCol = 0;
         state.attempts += 1;
         state.locked = false;
@@ -553,20 +634,18 @@
     persistIfSeeded();
     el.shareInlineBtn.classList.remove("hidden");
 
-    // Record stats
     recordWinStats();
 
-    // Ripple celebrate across safe path
     for (let c = 0; c < state.cols; c++) {
       const safeTile = getTileEl(state.path[c], c);
       if (safeTile) {
-        setTimeout(() => {
+        scheduleTimeout(() => {
           safeTile.classList.add("is-celebrate");
         }, c * 45);
       }
     }
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       openStatsModal(true);
     }, Math.min(900, state.cols * 45 + 320));
   }
@@ -578,20 +657,19 @@
     if (state.boardMode === "daily") {
       const today = getTodayKey();
       if (stats.lastDailyDate !== today) {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        const yKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
-
+        const yKey = getYesterdayKey();
         stats.dailyStreak = stats.lastDailyDate === yKey ? stats.dailyStreak + 1 : 1;
         stats.maxStreak = Math.max(stats.maxStreak, stats.dailyStreak);
         stats.lastDailyDate = today;
       }
-      if (stats.bestAttemptsDaily === null || state.attempts < stats.bestAttemptsDaily) {
-        stats.bestAttemptsDaily = state.attempts;
-      }
-    } else if (state.boardMode === "survivor") {
-      if (stats.bestAttemptsSurvivor === null || state.attempts < stats.bestAttemptsSurvivor) {
-        stats.bestAttemptsSurvivor = state.attempts;
+    }
+
+    if (isSeededDaily()) {
+      const modeKey = getCacheKey();
+      const score = state.ruleMode === "deduction" ? state.mistakes : state.attempts;
+      const prev = stats.bestByMode[modeKey];
+      if (prev === undefined || prev === null || score < prev) {
+        stats.bestByMode[modeKey] = score;
       }
     }
 
@@ -606,7 +684,13 @@
         ? `STEPDLE Practice (${state.rows}×${state.cols})`
         : `STEPDLE ${BOARD_PRESETS[state.boardMode].label} #${puzzleNum} (${state.rows}×${state.cols})`;
 
-    const modeLine = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${state.mistakes} miss${state.mistakes === 1 ? "" : "es"} · ${formatTime(state.elapsedSec)}`;
+    let modeLine;
+    if (state.ruleMode === "deduction") {
+      modeLine = `${RULE_LABELS[state.ruleMode]} · ${state.mistakes} miss${state.mistakes === 1 ? "" : "es"} · ${formatTime(state.elapsedSec)}`;
+    } else {
+      const slipBadge = state.slips === 0 ? "0 slips 🧠" : `${state.slips} slip${state.slips === 1 ? "" : "s"}`;
+      modeLine = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${slipBadge} · ${formatTime(state.elapsedSec)}`;
+    }
 
     // Spoiler-free per-column miss heatmap:
     // 🟩 0 misses, 🟨 1 miss, 🟧 2 misses, 🟥 3+ misses
@@ -617,7 +701,6 @@
       return "🟥";
     });
 
-    // Wrap into neat rows of 10 if 20 columns, else single row
     const gridLines = [];
     const chunkSize = state.cols > 12 ? 10 : state.cols;
     for (let i = 0; i < squares.length; i += chunkSize) {
@@ -639,18 +722,24 @@
   function openStatsModal(showWin = false) {
     const stats = loadStats();
     el.statPlayed.textContent = String(stats.played);
-    el.statStreak.textContent = String(stats.dailyStreak);
+    el.statStreak.textContent = String(getEffectiveStreak(stats));
     el.statMaxStreak.textContent = String(stats.maxStreak);
 
-    const bestRuns =
-      state.boardMode === "survivor"
-        ? stats.bestAttemptsSurvivor
-        : stats.bestAttemptsDaily;
-    el.statBestAttempts.textContent = bestRuns === null ? "—" : String(bestRuns);
+    const isDeduction = state.ruleMode === "deduction";
+    el.statBestLabel.textContent = isDeduction ? "Best Misses" : "Best Runs";
+
+    const lookupKey = isSeededDaily() ? getCacheKey() : `daily:${state.ruleMode}`;
+    const bestVal = stats.bestByMode[lookupKey];
+    el.statBestAttempts.textContent = bestVal === undefined || bestVal === null ? "—" : String(bestVal);
 
     if (showWin || state.completed) {
       el.winBanner.classList.remove("hidden");
-      el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${state.mistakes} miss${state.mistakes === 1 ? "" : "es"} · ${formatTime(state.elapsedSec)}`;
+      if (isDeduction) {
+        el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.mistakes} miss${state.mistakes === 1 ? "" : "es"} · ${formatTime(state.elapsedSec)}`;
+      } else {
+        const slipText = state.slips === 0 ? "0 memory slips 🧠" : `${state.slips} memory slip${state.slips === 1 ? "" : "s"}`;
+        el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.attempts} run${state.attempts === 1 ? "" : "s"} · ${slipText} · ${formatTime(state.elapsedSec)}`;
+      }
       el.shareSection.classList.remove("hidden");
       el.sharePreview.textContent = buildShareText();
     } else {
@@ -722,7 +811,6 @@
       await navigator.clipboard.writeText(text);
       showToast("Copied to clipboard!");
     } catch (_) {
-      // Fallback for file:// or restricted clipboard
       const ta = document.createElement("textarea");
       ta.value = text;
       document.body.appendChild(ta);

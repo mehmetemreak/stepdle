@@ -51,11 +51,11 @@
         <span class="hud-value accent" id="hudBest">0</span>
       </div>
       <div class="hud-item">
-        <span class="hud-label">Attempts</span>
+        <span class="hud-label">Runs</span>
         <span class="hud-value" id="hudAttempts">1</span>
       </div>
       <div class="hud-item">
-        <span class="hud-label">Mistakes</span>
+        <span class="hud-label" id="hudMissLabel">Slips</span>
         <span class="hud-value" id="hudMistakes">0</span>
       </div>
       <div class="hud-item">
@@ -76,7 +76,7 @@
         <div id="boardWrap" class="board-wrap">
           <div id="rowHints" class="row-hints" aria-hidden="true"></div>
           <div class="grid-column-area">
-            <div id="grid" class="grid" role="grid" aria-label="Memory path grid"></div>
+            <div id="grid" class="grid" role="group" aria-label="Memory path grid"></div>
             <div id="colLabels" class="col-labels" aria-hidden="true"></div>
           </div>
         </div>
@@ -107,12 +107,13 @@
         <button class="close-btn" data-close="helpModal" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
-        <p>Cross the grid from <strong>Column 1</strong> to the finish. Every column hides <strong>exactly one safe green tile</strong>.</p>
+        <p>Cross the grid from <strong>Column 1</strong> to the finish. Every column hides <strong>one safe green tile</strong>, always within <strong>±1 row</strong> of the previous safe tile (adjacent stepping stones).</p>
         <ul class="rules-list">
-          <li><strong>Classic (Starter):</strong> Pick the safe tile to advance. Hit a wrong tile and the entire board hides—sending you back to Column 1 to replay from memory.</li>
-          <li><strong>Flash Peek:</strong> Get a brief preview of the full safe path at the start, then play by Classic reset rules.</li>
+          <li><strong>Classic (Starter):</strong> Pick the safe tile to advance. Hit a wrong tile and the board hides—sending you back to Column 1 to replay from memory.</li>
+          <li><strong>Flash Peek:</strong> Get a one-time preview of the safe path at the start, then play by Classic reset rules.</li>
           <li><strong>Deduction:</strong> Wrong tiles stay marked red and you remain on the same column—no memory reset.</li>
         </ul>
+        <p class="small-note" style="margin-bottom: 10px;"><strong>Slips</strong> count only memory errors on columns you already solved—separating recall skill from discovery luck.</p>
         <div class="legend">
           <div class="legend-item"><span class="swatch safe">✓</span> Safe tile</div>
           <div class="legend-item"><span class="swatch wrong">✕</span> Wrong tile</div>
@@ -151,7 +152,7 @@
           </div>
           <div class="stat-box">
             <div class="stat-num" id="statBestAttempts">—</div>
-            <div class="stat-lbl">Best Runs</div>
+            <div class="stat-lbl" id="statBestLabel">Best Runs</div>
           </div>
         </div>
 
