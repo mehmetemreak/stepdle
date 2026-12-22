@@ -251,6 +251,7 @@
   let peekInterval = null;
   let peekSession = null;
   let toastTimeout = null;
+  let toastProtected = false;
   let pendingTimeouts = [];
   let activeModal = null;
   let lastFocusedEl = null;
@@ -342,12 +343,15 @@
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  function showToast(msg, duration = 1700) {
+  function showToast(msg, duration = 1700, { protect = false, force = false } = {}) {
+    if (!force && !protect && toastProtected) return;
     clearTimeout(toastTimeout);
+    toastProtected = Boolean(protect);
     el.toast.textContent = msg;
     el.toast.classList.add("show");
     toastTimeout = setTimeout(() => {
       el.toast.classList.remove("show");
+      toastProtected = false;
     }, duration);
   }
 
@@ -385,6 +389,7 @@
       }
       return;
     }
+    if (el.appShell.classList.contains("is-mobile-peeking")) return;
     const topbarH = el.topbar ? Math.ceil(el.topbar.getBoundingClientRect().height) : 48;
     const hudH = el.hud ? Math.ceil(el.hud.getBoundingClientRect().height) : 48;
     const offerBtn = el.newDailyInlineBtn;
@@ -747,6 +752,7 @@
     gameToken += 1;
     stopTimers();
     clearPeekFit();
+    syncMobileChromeVars();
     el.peekBarWrap.classList.add("hidden");
 
     let rows, cols;
@@ -920,6 +926,7 @@
     state.peeking = false;
     state.locked = false;
     clearPeekFit();
+    syncMobileChromeVars();
     el.peekBarWrap.classList.add("hidden");
     updateTileStates();
     if (
@@ -1291,6 +1298,7 @@
         : `Wrong tile at Step ${col + 1}. Back to Step 1.`;
     let toastMsg = resetMsg;
     let toastDuration = 1400;
+    let isBlindTip = false;
     if (state.ruleMode === "classic" && col === 0 && !isMemorySlip && !seenBlindStep1Tip) {
       seenBlindStep1Tip = true;
       try {
@@ -1298,8 +1306,9 @@
       } catch (_) {}
       toastMsg = "Step 1 is a blind guess. That miss was luck, not a slip.";
       toastDuration = 4500;
+      isBlindTip = true;
     }
-    showToast(toastMsg, toastDuration);
+    showToast(toastMsg, toastDuration, { protect: isBlindTip });
 
     scheduleTimeout(() => {
       for (let c = 0; c < failedCol; c++) {
@@ -1712,7 +1721,7 @@
     const text = buildShareText();
     try {
       await navigator.clipboard.writeText(text);
-      showToast("Copied!");
+      showToast("Copied!", 1700, { force: true });
     } catch (_) {
       let ok = false;
       try {
@@ -1728,9 +1737,9 @@
         ok = false;
       }
       if (ok) {
-        showToast("Copied!");
+        showToast("Copied!", 1700, { force: true });
       } else {
-        showToast("Couldn't copy. Select the text above and copy it.", 2800);
+        showToast("Couldn't copy. Select the text above and copy it.", 2800, { force: true });
       }
     }
   });

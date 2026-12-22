@@ -39,6 +39,35 @@
         return new Promise((resolve) => setTimeout(resolve, ms));
       }
 
+      async function waitForStableScroll(win, { stableChecks = 3, intervalMs = 25, timeoutMs = 2000 } = {}) {
+        // Wait for one rAF (with fallback) so queued scrollToMobileBottom fires first
+        await new Promise((resolve) => {
+          let done = false;
+          const finish = () => { if (!done) { done = true; resolve(); } };
+          setTimeout(finish, 100);
+          if (win && typeof win.requestAnimationFrame === "function") {
+            win.requestAnimationFrame(finish);
+          } else {
+            finish();
+          }
+        });
+        const deadline = Date.now() + timeoutMs;
+        let lastY = win.scrollY;
+        let stableCount = 0;
+        while (Date.now() < deadline) {
+          await sleep(intervalMs);
+          const curY = win.scrollY;
+          if (Math.abs(curY - lastY) < 0.5) {
+            stableCount += 1;
+            if (stableCount >= stableChecks) return;
+          } else {
+            stableCount = 0;
+            lastY = curY;
+          }
+        }
+        throw new Error(`Scroll did not stabilize within ${timeoutMs}ms (last scrollY=${lastY})`);
+      }
+
       async function waitUnlocked(g, timeoutMs = 2500) {
         const start = Date.now();
         while (g.api.getState().locked) {
@@ -1000,7 +1029,7 @@
               try {
                 const s = g.api.getState();
                 g.clickTile(s.path[0], 0);
-                await sleep(120);
+                await waitForStableScroll(g.win);
 
                 const before0 = g.doc.querySelector('.tile[data-row="0"][data-col="0"]').getBoundingClientRect().top;
                 const before1 = g.doc.querySelector('.tile[data-row="0"][data-col="1"]').getBoundingClientRect().top;
@@ -1052,7 +1081,7 @@
               try {
                 g.doc.getElementById("mobileModeChip").click();
                 g.doc.querySelector('#sheetBoardGroup [data-board="survivor"]').click();
-                await sleep(160);
+                await waitForStableScroll(g.win);
 
                 assert(g.win.scrollY > 0, `${vp.width}x${vp.height} Survivor should scroll vertically`);
 
@@ -1071,7 +1100,7 @@
                 }
                 g.win.__setMockNow(2026, 12, 23, 0, 2, 0);
                 g.api.syncNewDailyOffer();
-                await sleep(160);
+                await waitForStableScroll(g.win);
 
                 const hrTop = g.doc.getElementById("hud").getBoundingClientRect();
                 const brTop = g.doc.getElementById("newDailyInlineBtn").getBoundingClientRect();
@@ -1109,6 +1138,8 @@
               await sleep(2200);
               assert(toast.classList.contains("show"), "toast stays visible long enough to read (>2s)");
 
+              // Wait past the full 4.5s protected window before testing subsequent ordinary toast
+              await sleep(2600);
               const w1 = g.wrongRow(0, [w0]);
               g.clickTile(w1, 0);
               assertEq(toast.textContent, "Wrong tile. Try Step 1 again.", "shown only once");
@@ -1570,6 +1601,72 @@
               } finally {
                 g.destroy();
               }
+            }
+          },
+        },
+        {
+          name: "Task 2 #1: Resizing during phone Peek keeps HUD visible below topbar when Peek ends",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0], viewport: { width: 390, height: 844 } });
+            try {
+              // Survivor (6x20) scrolls vertically so sticky HUD pins to --topbar-h
+              g.doc.getElementById("mobileModeChip").click();
+              g.doc.querySelector('#sheetBoardGroup [data-board="survivor"]').click();
+              g.doc.getElementById("mobileModeChip").click();
+              g.doc.querySelector('#sheetRuleGroup [data-rule="flash"]').click();
+              assert(g.doc.getElementById("appShell").classList.contains("is-mobile-peeking"), "mobile peeking active");
+
+              // Resize while topbar and HUD are display:none
+              g.win.dispatchEvent(new g.win.Event("resize"));
+              assert(g.doc.getElementById("appShell").style.getPropertyValue("--topbar-h") !== "0px", "--topbar-h must not measure 0 during phone Peek");
+
+              // Wait for Peek countdown (2s) + reveal (4s for 20 cols) to finish
+              const deadline = Date.now() + 10000;
+              while (g.api.getState().peeking && Date.now() < deadline) {
+                await sleep(100);
+              }
+              assertEq(g.api.getState().peeking, false, "peek finished");
+              await sleep(100);
+
+              const tr = g.doc.querySelector(".topbar").getBoundingClientRect();
+              const hr = g.doc.getElementById("hud").getBoundingClientRect();
+              assert(hr.top >= tr.bottom - 1 && hr.top >= 40, `HUD covered by topbar after Peek resize: hud.top=${hr.top}, topbar.bottom=${tr.bottom}`);
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Task 2 #2: First-miss blind-guess tip stays visible for full 4.5s despite a second miss",
+          async run() {
+            const tip = "Step 1 is a blind guess. That miss was luck, not a slip.";
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              const toast = g.doc.getElementById("toast");
+              const w0 = g.wrongRow(0);
+              g.clickTile(w0, 0);
+              assertEq(toast.textContent, tip, "initial blind-guess tip shown");
+
+              await waitUnlocked(g);
+              const w1 = g.wrongRow(0, [w0]);
+              g.clickTile(w1, 0);
+              assertEq(toast.textContent, tip, "second miss must not replace blind-guess tip");
+              assert(toast.classList.contains("show"), "blind-guess tip remains visible after second miss");
+
+              await sleep(1200); // ~2.0s elapsed < 4.5s
+              assertEq(toast.textContent, tip, "blind-guess tip still shown mid-duration");
+              assert(toast.classList.contains("show"), "blind-guess tip still visible at ~2s");
+
+              await sleep(3000); // ~5.0s elapsed > 4.5s
+              assert(!toast.classList.contains("show"), "blind-guess tip hides after 4.5s");
+
+              // After 4.5s, ordinary wrong-tile toasts work normally
+              await waitUnlocked(g);
+              const w2 = g.wrongRow(0, [w0, w1]);
+              g.clickTile(w2, 0);
+              assertEq(toast.textContent, "Wrong tile. Try Step 1 again.", "ordinary wrong-tile toast resumes after tip expires");
+            } finally {
+              g.destroy();
             }
           },
         },
