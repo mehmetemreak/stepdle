@@ -26,6 +26,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ask-claude.ps1 -Mo
 ## Verification
 - Run `node --check game.js` (plus automated tests once added) after code changes.
 - On UI/layout changes, verify both orientations (desktop/tablet left-to-right vs. portrait phone `<=600px` bottom-to-top) and both themes (**Stone** / **Dusk**, Light & Dark). Note any untested paths in `HANDOFF.md`.
+- Every test or script command must have a hard timeout (30 seconds by default, 180 for the browser test suite and 600 for scripts/ask-claude.ps1). On timeout, stop only the processes you started, report the last line reached, and do not retry more than once. When capturing both stdout and stderr, read them asynchronously.
 
 ## `HANDOFF.md` Cadence
 Update `HANDOFF.md` **once per completed round or commit** (not on every intermediate turn). Keep it rolling: overwrite resolved rounds instead of appending history. Keep `Goal`, `Active Branch`, `Last Commit`, `Changed Files`, `Codebase Map`, `Antigravity → Claude`, and `Claude → Antigravity` current.

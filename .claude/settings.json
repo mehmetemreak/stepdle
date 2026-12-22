@@ -11,7 +11,13 @@
       "Bash(git checkout *)",
       "Bash(git rebase *)",
       "Bash(git merge *)",
-      "Bash(rm *)"
+      "Bash(rm *)",
+      "Read(docs/brand-archive/**)",
+      "Read(og-preview.png)",
+      "Read(preview.svg)",
+      "Read(favicon.svg)",
+      "Read(LICENSE)",
+      "Read(.git/**)"
     ]
   }
 }
