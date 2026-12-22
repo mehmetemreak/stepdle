@@ -1093,6 +1093,116 @@
           },
         },
         {
+          name: "Unit 2 C2 #1: First-ever Classic Step 1 discovery miss shows blind-guess message once",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              const w0 = g.wrongRow(0);
+              g.clickTile(w0, 0);
+              const toast = g.doc.getElementById("toast");
+              assertEq(
+                toast.textContent,
+                "Step 1 is a blind guess. That miss was luck, not a slip.",
+                "first-miss toast text"
+              );
+              assertEq(localStorage.getItem("stepdle_seen_blind_step1_v1"), "1", "persisted seen flag");
+              await sleep(2200);
+              assert(toast.classList.contains("show"), "toast stays visible long enough to read (>2s)");
+
+              const w1 = g.wrongRow(0, [w0]);
+              g.clickTile(w1, 0);
+              assertEq(toast.textContent, "Wrong tile. Try Step 1 again.", "shown only once");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Unit 2 C2 #2: Timer pauses while Help, Stats, or Mode Sheet is open and resumes on close",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0], viewport: { width: 390, height: 844 } });
+            try {
+              g.clickTile(g.api.getState().path[0], 0);
+              await sleep(2150);
+              const tBeforeHelp = g.api.getState().elapsedSec;
+              assert(tBeforeHelp >= 2, `timer started (got ${tBeforeHelp})`);
+
+              g.doc.getElementById("helpBtn").click();
+              await sleep(60500);
+              assertEq(g.api.getState().elapsedSec, tBeforeHelp, "60s in Help adds 0s");
+
+              g.doc.querySelector('[data-close="helpModal"]').click();
+              await sleep(2200);
+              const tAfterHelp = g.api.getState().elapsedSec;
+              assert(tAfterHelp >= tBeforeHelp + 2, `timer resumed after Help (${tBeforeHelp} -> ${tAfterHelp})`);
+
+              g.doc.getElementById("statsBtn").click();
+              await sleep(4000);
+              assertEq(g.api.getState().elapsedSec, tAfterHelp, "Stats modal pauses timer");
+              g.doc.querySelector('[data-close="statsModal"]').click();
+
+              g.doc.getElementById("mobileModeChip").click();
+              await sleep(4000);
+              assertEq(g.api.getState().elapsedSec, tAfterHelp, "Mode sheet pauses timer");
+              g.doc.querySelector('[data-close="modeSheet"]').click();
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Unit 2 C2 #3: Peek pauses countdown and reveal, hides path tiles/labels, and resumes cleanly",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              g.doc.querySelector('#ruleModeGroup [data-rule="flash"]').click();
+              await sleep(500);
+
+              // Pause during countdown
+              g.doc.getElementById("helpBtn").click();
+              const psReady = g.api.getPeekSession();
+              assert(psReady && psReady.phase === "ready" && psReady.paused, "peek paused during countdown");
+              const remReady = psReady.remainingMs;
+              await sleep(3000);
+              const psReadyAfter = g.api.getPeekSession();
+              assertEq(psReadyAfter.phase, "ready", "countdown did not advance while paused");
+              assertEq(psReadyAfter.remainingMs, remReady, "countdown remaining time unchanged");
+
+              // Resume into reveal
+              g.doc.querySelector('[data-close="helpModal"]').click();
+              await sleep(remReady + 450);
+
+              // Pause during reveal
+              g.doc.getElementById("helpBtn").click();
+              const psRev = g.api.getPeekSession();
+              assert(psRev && psRev.phase === "reveal" && psRev.paused, "peek paused during reveal");
+              const remRev = psRev.remainingMs;
+              assert(remRev > 500, `reveal still has time left (${remRev}ms)`);
+
+              // Verify no path tile is visible or labelled while paused
+              assertEq(g.doc.querySelectorAll(".tile.is-peek").length, 0, "no .is-peek tiles while paused");
+              const checkTiles = Array.from(g.doc.querySelectorAll(".tile")).filter((t) => t.textContent === "✓");
+              assertEq(checkTiles.length, 0, "no checkmark text while paused");
+              const labelledSafe = Array.from(g.doc.querySelectorAll(".tile")).filter((t) => /safe|peek/i.test(t.getAttribute("aria-label") || ""));
+              assertEq(labelledSafe.length, 0, "no safe/peek aria-label while paused");
+
+              await sleep(5000);
+              const psRevAfter = g.api.getPeekSession();
+              assertEq(psRevAfter.phase, "reveal", "reveal did not finish while paused");
+              assertEq(psRevAfter.remainingMs, remRev, "reveal remaining time unchanged");
+
+              // Resume reveal and verify path reappears and finishes
+              g.doc.querySelector('[data-close="helpModal"]').click();
+              assertEq(g.doc.querySelectorAll(".tile.is-peek").length, g.api.getState().cols, "path reappears on resume");
+              await sleep(remRev + 400);
+              assertEq(g.api.getState().peeking, false, "peek finished after resuming");
+              assertEq(g.api.getState().locked, false, "board unlocked after peek");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
           name: "Two-tab save merge preserves other modes written externally",
           async run() {
             const g = await mountGame({ clock: [2026, 12, 22, 15, 0, 0] });

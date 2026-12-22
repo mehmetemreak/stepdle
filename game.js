@@ -6,6 +6,7 @@
   const STORAGE_STATS_KEY = "stepdle_stats_v3";
   const STORAGE_DAILY_KEY = "stepdle_daily_state_v4";
   const STORAGE_SEEN_HELP_KEY = "stepdle_seen_help_v1";
+  const STORAGE_SEEN_BLIND_STEP1_KEY = "stepdle_seen_blind_step1_v1";
   const STORAGE_THEME_KEY = "tiptoe_theme_v1";
 
   const BOARD_PRESETS = {
@@ -248,10 +249,15 @@
   let gameToken = 0;
   let timerInterval = null;
   let peekInterval = null;
+  let peekSession = null;
   let toastTimeout = null;
   let pendingTimeouts = [];
   let activeModal = null;
   let lastFocusedEl = null;
+  let seenBlindStep1Tip = false;
+  try {
+    seenBlindStep1Tip = localStorage.getItem(STORAGE_SEEN_BLIND_STEP1_KEY) === "1";
+  } catch (_) {}
 
   // --- DOM Elements ---
   const el = {
@@ -361,6 +367,7 @@
       clearInterval(peekInterval);
       peekInterval = null;
     }
+    peekSession = null;
     pendingTimeouts.forEach((id) => clearTimeout(id));
     pendingTimeouts = [];
   }
@@ -427,13 +434,26 @@
     });
   }
 
+  function pauseTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function resumeTimer() {
+    if (state.started && !state.completed && !state.peeking && !activeModal) {
+      startTimer();
+    }
+  }
+
   function startTimer() {
-    if (timerInterval || state.completed) return;
+    if (timerInterval || state.completed || activeModal) return;
     state.started = true;
     const token = gameToken;
     timerInterval = setInterval(() => {
       if (token !== gameToken) return;
-      if (!state.completed && !state.peeking) {
+      if (!state.completed && !state.peeking && !activeModal) {
         state.elapsedSec += 1;
         el.hudTime.textContent = formatTime(state.elapsedSec);
         persistIfSeeded();
@@ -822,6 +842,139 @@
     state.elapsedSec = 0;
   }
 
+  function showPeekPathTiles() {
+    for (let c = 0; c < state.cols; c++) {
+      const tile = getTileEl(state.path[c], c);
+      if (tile) {
+        tile.classList.add("is-peek");
+        tile.textContent = "✓";
+      }
+    }
+  }
+
+  function hidePeekPathTiles() {
+    el.grid.querySelectorAll(".tile").forEach((tile) => {
+      tile.classList.remove("is-peek");
+      tile.textContent = "";
+      const r = Number(tile.dataset.row);
+      const c = Number(tile.dataset.col);
+      tile.setAttribute("aria-label", `Step ${c + 1}, Tile ${r + 1}, hidden`);
+    });
+  }
+
+  function renderPeekBar() {
+    if (!peekSession) return;
+    if (peekSession.phase === "ready") {
+      const pct = (peekSession.remainingMs / peekSession.readyTotalMs) * 100;
+      el.peekFill.style.width = `${pct}%`;
+      if (el.peekSeconds) {
+        el.peekSeconds.textContent = String(Math.ceil(peekSession.remainingMs / 1000));
+      }
+    } else {
+      const pct = (peekSession.remainingMs / peekSession.revealTotalMs) * 100;
+      el.peekFill.style.width = `${pct}%`;
+      if (el.peekSeconds) {
+        el.peekSeconds.textContent = `${(peekSession.remainingMs / 1000).toFixed(1)}s`;
+      }
+    }
+  }
+
+  function finishPeek() {
+    if (peekInterval) {
+      clearInterval(peekInterval);
+      peekInterval = null;
+    }
+    peekSession = null;
+    state.peeking = false;
+    state.locked = false;
+    clearPeekFit();
+    el.peekBarWrap.classList.add("hidden");
+    updateTileStates();
+    scrollToMobileBottom(true);
+    showToast("Go! From memory now.");
+  }
+
+  function enterPeekReveal() {
+    if (!peekSession || peekSession.token !== gameToken) return;
+    state.peeked = true;
+    persistIfSeeded();
+
+    peekSession.phase = "reveal";
+    peekSession.remainingMs = peekSession.revealTotalMs;
+    peekSession.lastTickTs = performance.now();
+
+    el.peekLabel.classList.remove("is-ready");
+    el.peekFill.classList.remove("is-ready");
+    el.peekLabel.innerHTML = 'Memorize the path… <span id="peekSeconds"></span>';
+    el.peekSeconds = document.getElementById("peekSeconds");
+
+    if (peekSession.paused) {
+      hidePeekPathTiles();
+    } else {
+      showPeekPathTiles();
+    }
+    renderPeekBar();
+  }
+
+  function startPeekTick() {
+    if (peekInterval) {
+      clearInterval(peekInterval);
+      peekInterval = null;
+    }
+    if (!peekSession || peekSession.paused) return;
+    peekSession.lastTickTs = performance.now();
+    const token = peekSession.token;
+    peekInterval = setInterval(() => {
+      if (!peekSession || token !== gameToken || peekSession.paused) {
+        clearInterval(peekInterval);
+        peekInterval = null;
+        return;
+      }
+      const now = performance.now();
+      peekSession.remainingMs = Math.max(
+        0,
+        peekSession.remainingMs - Math.max(0, now - peekSession.lastTickTs)
+      );
+      peekSession.lastTickTs = now;
+      renderPeekBar();
+
+      if (peekSession.remainingMs <= 0) {
+        if (peekSession.phase === "ready") {
+          enterPeekReveal();
+        } else {
+          finishPeek();
+        }
+      }
+    }, 50);
+  }
+
+  function pausePeek() {
+    if (!peekSession || peekSession.paused) return;
+    const now = performance.now();
+    peekSession.remainingMs = Math.max(
+      0,
+      peekSession.remainingMs - Math.max(0, now - peekSession.lastTickTs)
+    );
+    peekSession.paused = true;
+    if (peekInterval) {
+      clearInterval(peekInterval);
+      peekInterval = null;
+    }
+    if (peekSession.phase === "reveal") {
+      hidePeekPathTiles();
+    }
+  }
+
+  function resumePeek() {
+    if (!peekSession || !peekSession.paused || activeModal) return;
+    peekSession.paused = false;
+    if (peekSession.phase === "reveal") {
+      showPeekPathTiles();
+    }
+    renderPeekBar();
+    startPeekTick();
+  }
+
   function runFlashPeek() {
     state.peeking = true;
     state.locked = true;
@@ -830,81 +983,30 @@
     el.boardScroll.scrollLeft = 0;
 
     const token = gameToken;
-    const totalMs = Math.max(2500, state.cols * 200);
     const readyMs = 2000;
-    const readyStart = performance.now();
+    const totalMs = Math.max(2500, state.cols * 200);
     const readyTitle = isChaosActive() ? "Chaos — get ready…" : "Peek — get ready…";
+
+    peekSession = {
+      token,
+      phase: "ready",
+      readyTotalMs: readyMs,
+      revealTotalMs: totalMs,
+      remainingMs: readyMs,
+      lastTickTs: performance.now(),
+      paused: Boolean(activeModal),
+    };
 
     el.peekBarWrap.classList.remove("hidden");
     el.peekLabel.classList.add("is-ready");
     el.peekFill.classList.add("is-ready");
     el.peekLabel.innerHTML = `${readyTitle} <span id="peekSeconds">2</span>`;
     el.peekSeconds = document.getElementById("peekSeconds");
-    el.peekFill.style.width = "100%";
+    renderPeekBar();
 
-    const startReveal = () => {
-      if (token !== gameToken) return;
-      state.peeked = true;
-      persistIfSeeded();
-
-      el.peekLabel.classList.remove("is-ready");
-      el.peekFill.classList.remove("is-ready");
-      el.peekLabel.innerHTML = 'Memorize the path… <span id="peekSeconds"></span>';
-      el.peekSeconds = document.getElementById("peekSeconds");
-      el.peekFill.style.width = "100%";
-
-      const startTs = performance.now();
-      for (let c = 0; c < state.cols; c++) {
-        const tile = getTileEl(state.path[c], c);
-        if (tile) {
-          tile.classList.add("is-peek");
-          tile.textContent = "✓";
-        }
-      }
-
-      peekInterval = setInterval(() => {
-        if (token !== gameToken) {
-          clearInterval(peekInterval);
-          peekInterval = null;
-          return;
-        }
-        const elapsed = performance.now() - startTs;
-        const remaining = Math.max(0, totalMs - elapsed);
-        const pct = (remaining / totalMs) * 100;
-        el.peekFill.style.width = `${pct}%`;
-        el.peekSeconds.textContent = `${(remaining / 1000).toFixed(1)}s`;
-
-        if (remaining <= 0) {
-          clearInterval(peekInterval);
-          peekInterval = null;
-          state.peeking = false;
-          state.locked = false;
-          clearPeekFit();
-          el.peekBarWrap.classList.add("hidden");
-          updateTileStates();
-          scrollToMobileBottom(true);
-          showToast("Go! From memory now.");
-        }
-      }, 50);
-    };
-
-    peekInterval = setInterval(() => {
-      if (token !== gameToken) {
-        clearInterval(peekInterval);
-        peekInterval = null;
-        return;
-      }
-      const elapsed = performance.now() - readyStart;
-      const remaining = Math.max(0, readyMs - elapsed);
-      el.peekFill.style.width = `${(remaining / readyMs) * 100}%`;
-      el.peekSeconds.textContent = String(Math.ceil(remaining / 1000));
-
-      if (remaining <= 0) {
-        clearInterval(peekInterval);
-        peekInterval = null;
-        startReveal();
-      }
-    }, 50);
+    if (!peekSession.paused) {
+      startPeekTick();
+    }
   }
 
   // --- DOM Construction (DOM order stays Step 1 -> Step N) ---
@@ -1137,7 +1239,17 @@
         : alreadyTriedWrong
         ? `Repeated wrong tile at Step ${col + 1}. Back to Step 1.`
         : `Wrong tile at Step ${col + 1}. Back to Step 1.`;
-    showToast(resetMsg, 1400);
+    let toastMsg = resetMsg;
+    let toastDuration = 1400;
+    if (state.ruleMode === "classic" && col === 0 && !isMemorySlip && !seenBlindStep1Tip) {
+      seenBlindStep1Tip = true;
+      try {
+        localStorage.setItem(STORAGE_SEEN_BLIND_STEP1_KEY, "1");
+      } catch (_) {}
+      toastMsg = "Step 1 is a blind guess. That miss was luck, not a slip.";
+      toastDuration = 4500;
+    }
+    showToast(toastMsg, toastDuration);
 
     scheduleTimeout(() => {
       for (let c = 0; c < failedCol; c++) {
@@ -1281,6 +1393,8 @@
     activeModal = modalEl;
     modalEl.classList.remove("hidden");
     el.appShell.inert = true;
+    pauseTimer();
+    pausePeek();
 
     const closeBtn = modalEl.querySelector(".close-btn");
     if (closeBtn) {
@@ -1297,6 +1411,8 @@
     if (activeModal === modalEl) {
       activeModal = null;
       el.appShell.inert = false;
+      resumePeek();
+      resumeTimer();
       if (
         lastFocusedEl &&
         lastFocusedEl !== document.body &&
@@ -1666,6 +1782,7 @@
       buildShareText,
       syncNewDailyOffer,
       checkMidnightRollover,
+      getPeekSession: () => (peekSession ? { ...peekSession } : null),
       getState: () => ({ ...state, path: [...state.path], colMisses: [...state.colMisses], colSlips: [...state.colSlips] }),
     };
   }
