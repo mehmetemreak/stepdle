@@ -254,6 +254,7 @@
   let pendingTimeouts = [];
   let activeModal = null;
   let lastFocusedEl = null;
+  let lastTileInputWasKeyboard = false;
   let seenBlindStep1Tip = false;
   try {
     seenBlindStep1Tip = localStorage.getItem(STORAGE_SEEN_BLIND_STEP1_KEY) === "1";
@@ -277,6 +278,7 @@
     hudMistakes: document.getElementById("hudMistakes"),
     hudTime: document.getElementById("hudTime"),
     peekBarWrap: document.getElementById("peekBarWrap"),
+    peekStatus: document.getElementById("peekStatus"),
     peekLabel: document.querySelector(".peek-label"),
     peekSeconds: document.getElementById("peekSeconds"),
     peekFill: document.getElementById("peekFill"),
@@ -693,9 +695,11 @@
       });
     });
 
+    const isChaos = isChaosActive();
     [el.ruleModeGroup, el.sheetRuleGroup].forEach((group) => {
+      group.classList.toggle("is-dimmed", isChaos);
       group.querySelectorAll(".seg-btn").forEach((b) => {
-        const isAct = b.dataset.rule === state.ruleMode;
+        const isAct = !isChaos && b.dataset.rule === state.ruleMode;
         b.classList.toggle("active", isAct);
         b.setAttribute("aria-pressed", String(isAct));
       });
@@ -844,10 +848,12 @@
 
   function showPeekPathTiles() {
     for (let c = 0; c < state.cols; c++) {
-      const tile = getTileEl(state.path[c], c);
+      const r = state.path[c];
+      const tile = getTileEl(r, c);
       if (tile) {
         tile.classList.add("is-peek");
         tile.textContent = "✓";
+        tile.setAttribute("aria-label", `Step ${c + 1}, Tile ${r + 1}, safe`);
       }
     }
   }
@@ -891,6 +897,9 @@
     el.peekBarWrap.classList.add("hidden");
     updateTileStates();
     scrollToMobileBottom(true);
+    if (el.peekStatus) {
+      el.peekStatus.textContent = "Peek ended. Play from memory.";
+    }
     showToast("Go! From memory now.");
   }
 
@@ -1002,6 +1011,11 @@
     el.peekFill.classList.add("is-ready");
     el.peekLabel.innerHTML = `${readyTitle} <span id="peekSeconds">2</span>`;
     el.peekSeconds = document.getElementById("peekSeconds");
+    if (el.peekStatus) {
+      el.peekStatus.textContent = isChaosActive()
+        ? "Chaos Peek started. Get ready."
+        : "Peek started. Get ready.";
+    }
     renderPeekBar();
 
     if (!peekSession.paused) {
@@ -1155,6 +1169,8 @@
 
   // --- Gameplay ---
   function handleTilePick(row, col) {
+    const shouldMoveFocus = lastTileInputWasKeyboard;
+    lastTileInputWasKeyboard = false;
     if (state.locked || state.completed || state.peeking) return;
     if (isUntouchedStaleBoard()) {
       initGame(false, { forceDate: getTodayKey() });
@@ -1180,6 +1196,7 @@
       } else {
         updateHUD();
         updateTileStates();
+        if (shouldMoveFocus) focusActiveStepTile(row);
         persistIfSeeded();
       }
       return;
@@ -1211,6 +1228,7 @@
       persistIfSeeded();
       scheduleTimeout(() => {
         updateTileStates();
+        if (shouldMoveFocus) focusActiveStepTile(row);
       }, 260);
       return;
     }
@@ -1262,6 +1280,7 @@
         el.grid.querySelectorAll(".is-resetting").forEach((t) => t.classList.remove("is-resetting"));
         updateHUD();
         updateTileStates();
+        if (shouldMoveFocus) focusFirstActiveTile();
         scrollToMobileBottom(false);
       }, 220);
     }, 520);
@@ -1381,8 +1400,21 @@
   }
 
   function focusFirstActiveTile() {
+    if (activeModal) return;
     const firstActive = el.grid.querySelector(".tile.is-active:not([disabled])");
     if (firstActive) firstActive.focus();
+  }
+
+  function focusActiveStepTile(preferredRow = null) {
+    if (activeModal) return;
+    if (preferredRow !== null) {
+      const pref = getTileEl(preferredRow, state.currentCol);
+      if (pref && !pref.disabled && pref.classList.contains("is-active")) {
+        pref.focus();
+        return;
+      }
+    }
+    focusFirstActiveTile();
   }
 
   function openModal(modalEl) {
@@ -1531,7 +1563,7 @@
       return;
     }
     state.ruleMode = rule;
-    if (rule !== "flash") state.chaos = false;
+    state.chaos = false;
     if (fromSheet) closeModal(el.modeSheet);
     initGame(state.boardMode === "practice");
   }
@@ -1591,9 +1623,19 @@
   window.addEventListener("focus", checkMidnightRollover);
   setInterval(syncNewDailyOffer, 60000);
 
+  ["pointerdown", "mousedown", "touchstart"].forEach((evt) => {
+    el.grid.addEventListener(evt, () => {
+      lastTileInputWasKeyboard = false;
+    });
+  });
+
   el.grid.addEventListener("keydown", (e) => {
-    if (e.repeat && (e.key === "Enter" || e.key === " " || e.key === "Spacebar")) {
-      e.preventDefault();
+    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+      if (e.repeat) {
+        e.preventDefault();
+      } else if (e.target && e.target.closest(".tile")) {
+        lastTileInputWasKeyboard = true;
+      }
     }
   });
 

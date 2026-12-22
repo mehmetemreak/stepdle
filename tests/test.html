@@ -1203,6 +1203,112 @@
           },
         },
         {
+          name: "Unit 2 C3 #1: Enter/Space moves focus to next step and Step 1 on reset; mouse/touch does not",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              const p = g.api.getState().path;
+              const t0 = g.doc.querySelector(`.tile[data-row="${p[0]}"][data-col="0"]`);
+              t0.focus();
+              t0.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: "Enter", repeat: false, bubbles: true, cancelable: true }));
+              t0.click();
+
+              const focused1 = g.doc.activeElement;
+              assert(focused1 && focused1.classList.contains("tile") && focused1.classList.contains("is-active") && !focused1.disabled, "focus moved to active playable tile");
+              assertEq(Number(focused1.dataset.col), 1, "focus moved to Step 2");
+
+              // Wrong tile activated with Space resets to Step 1 and moves focus to Step 1
+              const w1 = g.wrongRow(1);
+              const t1w = g.doc.querySelector(`.tile[data-row="${w1}"][data-col="1"]`);
+              t1w.focus();
+              t1w.dispatchEvent(new g.win.KeyboardEvent("keydown", { key: " ", repeat: false, bubbles: true, cancelable: true }));
+              t1w.click();
+              await waitUnlocked(g);
+
+              const focusedReset = g.doc.activeElement;
+              assert(focusedReset && focusedReset.classList.contains("tile") && focusedReset.classList.contains("is-active") && !focusedReset.disabled, "focus restored to playable tile after reset");
+              assertEq(Number(focusedReset.dataset.col), 0, "focus moved to Step 1 after reset");
+
+              // Mouse/touch click must NOT move focus to the next step
+              const t0Mouse = g.doc.querySelector(`.tile[data-row="${p[0]}"][data-col="0"]`);
+              t0Mouse.dispatchEvent(new g.win.Event("pointerdown", { bubbles: true }));
+              t0Mouse.blur();
+              g.doc.getElementById("helpBtn").focus();
+              t0Mouse.click();
+              assertEq(g.doc.activeElement, g.doc.getElementById("helpBtn"), "mouse click did not steal focus");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Unit 2 C3 #2: Peek labels revealed path tiles as safe and announces start and end only",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              const barWrap = g.doc.getElementById("peekBarWrap");
+              assert(!barWrap.hasAttribute("aria-live"), "#peekBarWrap must not have aria-live");
+
+              const status = g.doc.getElementById("peekStatus");
+              assert(status && status.getAttribute("aria-live") === "polite", "#peekStatus live region exists");
+
+              const announcements = [];
+              const obs = new g.win.MutationObserver(() => {
+                const txt = status.textContent.trim();
+                if (txt) announcements.push(txt);
+              });
+              obs.observe(status, { childList: true, characterData: true, subtree: true });
+
+              g.doc.querySelector('#ruleModeGroup [data-rule="flash"]').click();
+              await sleep(2400);
+
+              // During reveal, every path tile must be labelled as safe, not upcoming
+              const p = g.api.getState().path;
+              for (let c = 0; c < p.length; c++) {
+                const tile = g.doc.querySelector(`.tile[data-row="${p[c]}"][data-col="${c}"]`);
+                const lbl = tile.getAttribute("aria-label") || "";
+                assert(lbl.endsWith(", safe"), `step ${c + 1} path tile label should end with ", safe", got "${lbl}"`);
+                assert(!lbl.includes("upcoming"), `step ${c + 1} path tile must not say upcoming`);
+              }
+
+              await sleep(3000);
+              obs.disconnect();
+              assertEq(g.api.getState().peeking, false, "peek completed");
+              assertEq(announcements.length, 2, `expected exactly 2 announcements (start & end), got ${JSON.stringify(announcements)}`);
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Unit 2 C3 #3: Chaos does not select Peek; clicking Peek opens normal Practice Peek",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              g.doc.getElementById("enterChaosBtn").click();
+              assertEq(g.api.getState().chaos, true, "entered Chaos mode");
+
+              const deskPeek = g.doc.querySelector('#ruleModeGroup [data-rule="flash"]');
+              const sheetPeek = g.doc.querySelector('#sheetRuleGroup [data-rule="flash"]');
+              assert(!deskPeek.classList.contains("active"), "desktop Peek not active during Chaos");
+              assertEq(deskPeek.getAttribute("aria-pressed"), "false", "desktop Peek aria-pressed=false during Chaos");
+              assert(!sheetPeek.classList.contains("active"), "sheet Peek not active during Chaos");
+              assertEq(sheetPeek.getAttribute("aria-pressed"), "false", "sheet Peek aria-pressed=false during Chaos");
+
+              deskPeek.click();
+              const s = g.api.getState();
+              assertEq(s.chaos, false, "clicking Peek left Chaos");
+              assertEq(s.boardMode, "practice", "boardMode stays practice");
+              assertEq(s.ruleMode, "flash", "ruleMode is flash (Peek)");
+              assert(g.doc.getElementById("puzzleBadge").textContent.startsWith("Practice "), "badge switched to Practice");
+              assert(deskPeek.classList.contains("active"), "desktop Peek now active");
+              assertEq(deskPeek.getAttribute("aria-pressed"), "true", "desktop Peek aria-pressed=true");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
           name: "Two-tab save merge preserves other modes written externally",
           async run() {
             const g = await mountGame({ clock: [2026, 12, 22, 15, 0, 0] });
