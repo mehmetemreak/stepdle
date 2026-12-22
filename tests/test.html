@@ -104,7 +104,7 @@
         <\/script>`;
       }
 
-      async function mountGame({ clock = null, storage = {}, clearStorage = true } = {}) {
+      async function mountGame({ clock = null, storage = {}, clearStorage = true, viewport = null } = {}) {
         if (clearStorage) localStorage.clear();
         localStorage.setItem(STORAGE_SEEN_HELP_KEY, "1");
         for (const [k, v] of Object.entries(storage)) {
@@ -116,6 +116,10 @@
         const srcdoc = rawHtml.replace(/<head([^>]*)>/i, `<head$1>\n${injection}`);
 
         const iframe = document.createElement("iframe");
+        if (viewport) {
+          iframe.style.width = `${viewport.width}px`;
+          iframe.style.height = `${viewport.height}px`;
+        }
         const loaded = new Promise((resolve, reject) => {
           iframe.addEventListener("load", () => resolve(), { once: true });
           iframe.addEventListener("error", (e) => reject(e), { once: true });
@@ -980,6 +984,111 @@
               assertEq(g.api.getState().currentCol, 1, "normal tile activation still works");
             } finally {
               g.destroy();
+            }
+          },
+        },
+        {
+          name: "Unit 2 C1 #1: Phone offer causes 0px tile shift, fits viewport, and has no overflow",
+          async run() {
+            const viewports = [
+              { width: 320, height: 568 },
+              { width: 375, height: 667 },
+              { width: 390, height: 844 },
+            ];
+            for (const vp of viewports) {
+              const g = await mountGame({ clock: [2026, 12, 22, 23, 59, 0], viewport: vp });
+              try {
+                const s = g.api.getState();
+                g.clickTile(s.path[0], 0);
+                await sleep(120);
+
+                const before0 = g.doc.querySelector('.tile[data-row="0"][data-col="0"]').getBoundingClientRect().top;
+                const before1 = g.doc.querySelector('.tile[data-row="0"][data-col="1"]').getBoundingClientRect().top;
+
+                g.win.__setMockNow(2026, 12, 23, 0, 2, 0);
+                g.api.syncNewDailyOffer();
+                await sleep(60);
+
+                const after0 = g.doc.querySelector('.tile[data-row="0"][data-col="0"]').getBoundingClientRect().top;
+                const after1 = g.doc.querySelector('.tile[data-row="0"][data-col="1"]').getBoundingClientRect().top;
+                assert(Math.abs(after0 - before0) < 0.5, `${vp.width}x${vp.height} col 0 shifted ${after0 - before0}px`);
+                assert(Math.abs(after1 - before1) < 0.5, `${vp.width}x${vp.height} col 1 shifted ${after1 - before1}px`);
+
+                const btn = g.doc.getElementById("newDailyInlineBtn");
+                assert(!btn.classList.contains("hidden"), `${vp.width}x${vp.height} offer visible`);
+                const br = btn.getBoundingClientRect();
+                assert(
+                  br.top >= 0 && br.bottom <= vp.height && br.left >= 0 && br.right <= vp.width && br.height >= 36,
+                  `${vp.width}x${vp.height} offer outside viewport: ${JSON.stringify({ top: br.top, bottom: br.bottom, left: br.left, right: br.right, height: br.height })}`
+                );
+
+                const hr = g.doc.getElementById("hud").getBoundingClientRect();
+                assert(hr.top >= 0 && hr.bottom <= vp.height, `${vp.width}x${vp.height} HUD outside viewport`);
+
+                const activeTile = g.doc.querySelector('.tile[data-row="0"][data-col="1"]').getBoundingClientRect();
+                assert(activeTile.top >= br.bottom - 1, `${vp.width}x${vp.height} active step overlaps offer (${activeTile.top} < ${br.bottom})`);
+                assert(activeTile.top >= hr.bottom - 1, `${vp.width}x${vp.height} active step overlaps HUD`);
+
+                assert(
+                  g.doc.documentElement.scrollWidth <= vp.width,
+                  `${vp.width}x${vp.height} horizontal overflow: scrollWidth=${g.doc.documentElement.scrollWidth}`
+                );
+              } finally {
+                g.destroy();
+              }
+            }
+          },
+        },
+        {
+          name: "Unit 2 C1 #2: Survivor on phones keeps HUD visible while scrolled without covering active step",
+          async run() {
+            const viewports = [
+              { width: 320, height: 568 },
+              { width: 375, height: 667 },
+              { width: 390, height: 844 },
+            ];
+            for (const vp of viewports) {
+              const g = await mountGame({ clock: [2026, 12, 22, 23, 59, 0], viewport: vp });
+              try {
+                g.doc.getElementById("mobileModeChip").click();
+                g.doc.querySelector('#sheetBoardGroup [data-board="survivor"]').click();
+                await sleep(160);
+
+                assert(g.win.scrollY > 0, `${vp.width}x${vp.height} Survivor should scroll vertically`);
+
+                const hrStart = g.doc.getElementById("hud").getBoundingClientRect();
+                assert(
+                  hrStart.top >= 0 && hrStart.bottom <= vp.height,
+                  `${vp.width}x${vp.height} Survivor HUD off-screen at start: top=${hrStart.top}, bottom=${hrStart.bottom}`
+                );
+                const step1 = g.doc.querySelector('.tile[data-row="0"][data-col="0"]').getBoundingClientRect();
+                assert(step1.top >= hrStart.bottom - 1 && step1.bottom <= vp.height + 1, `${vp.width}x${vp.height} Step 1 covered or clipped`);
+
+                // Advance to Step 20 (top row) and trigger stale offer
+                const p = g.api.getState().path;
+                for (let c = 0; c < p.length - 1; c++) {
+                  g.clickTile(p[c], c);
+                }
+                g.win.__setMockNow(2026, 12, 23, 0, 2, 0);
+                g.api.syncNewDailyOffer();
+                await sleep(160);
+
+                const hrTop = g.doc.getElementById("hud").getBoundingClientRect();
+                const brTop = g.doc.getElementById("newDailyInlineBtn").getBoundingClientRect();
+                assert(hrTop.top >= 0 && hrTop.bottom <= vp.height, `${vp.width}x${vp.height} Survivor HUD off-screen at Step 20`);
+                assert(brTop.top >= 0 && brTop.bottom <= vp.height, `${vp.width}x${vp.height} Survivor offer off-screen at Step 20`);
+
+                const step20 = g.doc.querySelector('.tile[data-row="0"][data-col="19"]').getBoundingClientRect();
+                assert(step20.top >= hrTop.bottom - 1, `${vp.width}x${vp.height} Step 20 covered by HUD`);
+                assert(step20.top >= brTop.bottom - 1, `${vp.width}x${vp.height} Step 20 covered by offer (${step20.top} < ${brTop.bottom})`);
+
+                assert(
+                  g.doc.documentElement.scrollWidth <= vp.width,
+                  `${vp.width}x${vp.height} Survivor horizontal overflow: scrollWidth=${g.doc.documentElement.scrollWidth}`
+                );
+              } finally {
+                g.destroy();
+              }
             }
           },
         },

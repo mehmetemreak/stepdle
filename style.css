@@ -1190,10 +1190,14 @@ kbd {
     padding: 0 10px 12px;
   }
 
-  /* 48px compact header */
+  /* 48px compact sticky header */
   .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 32;
     height: 48px;
     padding: 2px 0;
+    background: var(--bg);
   }
 
   .topbar-left, .topbar-right {
@@ -1214,12 +1218,16 @@ kbd {
     font-size: 0.78rem;
   }
 
-  /* One-row mobile HUD: Step / Slips / Time */
+  /* One-row sticky mobile HUD: Step / Slips / Time */
   .hud,
   .hud.no-runs {
+    position: sticky;
+    top: 48px;
+    z-index: 31;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: 6px 8px;
-    margin: 6px auto 6px;
+    margin: 0 auto;
+    box-shadow: 0 -4px 0 var(--bg), 0 6px 12px -6px var(--shadow-color);
   }
 
   .hud-value {
@@ -1244,11 +1252,12 @@ kbd {
   .board-stage {
     flex: 1;
     align-items: flex-end;
-    padding: 8px 0 6px;
+    padding: 54px 0 8px;
   }
 
   .app.is-mobile-peeking .board-stage {
     align-items: center;
+    padding: 8px 0 6px;
   }
 
   .board-scroll {
@@ -1327,14 +1336,34 @@ kbd {
     font-size: clamp(0.58rem, calc(var(--v-tile-h) * 0.34), 0.74rem);
   }
 
+  .col-label,
+  .tile {
+    scroll-margin-top: 154px;
+    scroll-margin-bottom: 16px;
+  }
+
   .footer-bar {
     justify-content: center;
     padding-top: 8px;
     border-top: none;
   }
 
-  .footer-bar:not(:has(#shareInlineBtn:not(.hidden), #newDailyInlineBtn:not(.hidden))) {
-    display: none;
+  .footer-bar:not(:has(#shareInlineBtn:not(.hidden))) {
+    padding: 0;
+    height: 0;
+    min-height: 0;
+    gap: 0;
+    border-top: none;
+  }
+
+  #newDailyInlineBtn {
+    position: fixed;
+    top: 102px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px var(--shadow-color);
   }
 }
 

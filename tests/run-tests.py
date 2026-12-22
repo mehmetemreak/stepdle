@@ -66,7 +66,7 @@ def main():
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-extensions",
-        "--virtual-time-budget=40000",
+        "--virtual-time-budget=180000",
         "--dump-dom",
         url,
     ]
@@ -78,7 +78,7 @@ def main():
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=90,
+            timeout=120,
         )
     except subprocess.TimeoutExpired:
         print("ERROR: Headless browser timed out after 90s.", file=sys.stderr)
