@@ -150,6 +150,14 @@
   padding: 0;
 }
 
+html {
+  touch-action: manipulation;
+}
+
+button, select, a {
+  touch-action: manipulation;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -974,6 +982,35 @@ kbd {
   padding: 0 8px;
 }
 
+#sheetRuleGroup .seg-btn {
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 4px;
+  min-height: 48px;
+  line-height: 1.15;
+}
+
+#sheetRuleGroup .seg-btn-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  opacity: 1;
+  margin-left: 0;
+}
+
+#sheetRuleGroup .seg-btn-cap {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: 0.9;
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+#sheetRuleGroup .seg-btn.active .seg-btn-cap {
+  color: var(--text);
+  opacity: 0.78;
+}
+
 .sheet-rule-desc {
   font-size: 0.8rem;
   color: var(--muted);
@@ -994,6 +1031,11 @@ kbd {
 .sheet-practice-row .size-select,
 .sheet-practice-row .btn {
   flex: 1;
+}
+
+.sheet-practice-row .size-select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .sheet-stats {
@@ -1092,6 +1134,13 @@ kbd {
   color: var(--safe-bright);
 }
 
+.win-meaning {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-top: 3px;
+}
+
 .win-sub {
   font-size: 0.84rem;
   color: var(--text);
@@ -1181,6 +1230,10 @@ kbd {
 @media (hover: none) and (pointer: coarse) {
   .keyboard-only {
     display: none !important;
+  }
+
+  .size-select {
+    font-size: 16px;
   }
 }
 

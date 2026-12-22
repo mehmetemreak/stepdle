@@ -84,7 +84,7 @@ Tiptoe Daily #42 (5×12)
 Classic · 5 runs · 1 slip · 00:48
 
 🟩🟩🟨🟩🟧🟩🟩🟥🟩🟩🟩🟩
-mehmetemreak.github.io/stepdle
+tiptoe.day
 ```
 
 **Rules**
@@ -140,7 +140,7 @@ mehmetemreak.github.io/stepdle
 > Classic · 5 runs · 1 slip · 00:48
 >
 > 🟩🟩🟨🟩🟧🟩🟩🟥🟩🟩🟩🟩
-> mehmetemreak.github.io/stepdle
+> tiptoe.day
 
 (Merges v4's two drafts: Set B's inline legend, which works for cold readers, plus Set A's real share card, which is the scroll-stopper.)
 

@@ -320,6 +320,7 @@
     helpModal: document.getElementById("helpModal"),
     statsModal: document.getElementById("statsModal"),
     winBanner: document.getElementById("winBanner"),
+    winMeaning: document.getElementById("winMeaning"),
     winSummary: document.getElementById("winSummary"),
     winTodayProgress: document.getElementById("winTodayProgress"),
     playNewDailyBtn: document.getElementById("playNewDailyBtn"),
@@ -1417,7 +1418,7 @@
         text += `\n\n${dayLabel}: ${cleared}/6 dailies`;
       }
     }
-    text += "\nmehmetemreak.github.io/stepdle";
+    text += "\ntiptoe.day";
     return text;
   }
 
@@ -1512,6 +1513,18 @@
     openModal(el.modeSheet);
   }
 
+  function getWinMeaning() {
+    if (state.ruleMode === "deduction") {
+      return state.mistakes === 0
+        ? "Flawless. Not one miss."
+        : "You made it. Fewer misses is the goal.";
+    }
+    if (state.slips === 0 && state.attempts === 1) return "Flawless. First try.";
+    if (state.slips === 0) return "Perfect memory. The misses were just luck.";
+    if (state.slips <= 2) return "Great run. Your memory barely slipped.";
+    return "You made it. Fewer slips is the goal.";
+  }
+
   function openStatsModal(showWin = false) {
     const stats = loadStats();
     el.statPlayed.textContent = String(stats.played);
@@ -1543,6 +1556,9 @@
 
     if (showWin || state.completed) {
       el.winBanner.classList.remove("hidden");
+      if (el.winMeaning) {
+        el.winMeaning.textContent = getWinMeaning();
+      }
       if (isDeduction) {
         el.winSummary.textContent = `${RULE_LABELS[state.ruleMode]} · ${state.mistakes} miss${state.mistakes === 1 ? "" : "es"} · ${formatTime(state.elapsedSec)}`;
       } else {

@@ -8,8 +8,8 @@
   <meta property="og:title" content="Tiptoe" />
   <meta property="og:description" content="A daily memory path puzzle. Find the safe tile on every step, then do it again from memory." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://mehmetemreak.github.io/stepdle/" />
-  <meta property="og:image" content="https://mehmetemreak.github.io/stepdle/og-preview.png" />
+  <meta property="og:url" content="https://tiptoe.day/" />
+  <meta property="og:image" content="https://tiptoe.day/og-preview.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -35,7 +35,7 @@
       document.documentElement.dataset.mode = m;
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <div id="appShell" class="app">
@@ -168,9 +168,9 @@
         <div class="sheet-section">
           <div class="sheet-label">Rules</div>
           <div class="segmented sheet-seg" id="sheetRuleGroup" role="group" aria-label="Rule variant">
-            <button type="button" class="seg-btn active" data-rule="classic" aria-pressed="true">Classic</button>
-            <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false">Peek</button>
-            <button type="button" class="seg-btn" data-rule="deduction" aria-pressed="false">Deduction</button>
+            <button type="button" class="seg-btn active" data-rule="classic" aria-pressed="true"><span class="seg-btn-title">Classic</span> <span class="seg-btn-cap">No preview</span></button>
+            <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false"><span class="seg-btn-title">Peek</span> <span class="seg-btn-cap">See it once</span></button>
+            <button type="button" class="seg-btn" data-rule="deduction" aria-pressed="false"><span class="seg-btn-title">Deduction</span> <span class="seg-btn-cap">No resets</span></button>
           </div>
           <p id="sheetRuleDesc" class="sheet-rule-desc">One wrong tile and you're back to Step 1. Your path is hidden; replay it from memory.</p>
         </div>
@@ -258,6 +258,7 @@
       <div class="modal-body">
         <div id="winBanner" class="win-banner hidden">
           <div class="win-title">Path cleared!</div>
+          <div id="winMeaning" class="win-meaning"></div>
           <div id="winSummary" class="win-sub"></div>
           <div id="winTodayProgress" class="win-today hidden"></div>
         </div>
@@ -295,6 +296,6 @@
     </div>
   </div>
 
-  <script src="game.js?v=7"></script>
+  <script src="game.js?v=8"></script>
 </body>
 </html>

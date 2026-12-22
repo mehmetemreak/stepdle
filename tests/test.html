@@ -1401,6 +1401,178 @@
             }
           },
         },
+        {
+          name: "Task 1 #1: Share text ends with tiptoe.day and has no old github.io URL",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              const p = g.api.getState().path;
+              for (let c = 0; c < p.length; c++) g.clickTile(p[c], c);
+              const text = g.api.buildShareText();
+              assert(text.endsWith("\ntiptoe.day"), `share text should end with tiptoe.day, got:\n${text}`);
+              assert(!text.includes("mehmetemreak." + "github.io"), "share text must not contain old github.io address");
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Task 1 #2: Touch zoom guards keep pinch zoom and 16px size select without 320px overflow",
+          async run() {
+            const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0], viewport: { width: 320, height: 568 } });
+            try {
+              const vp = g.doc.querySelector('meta[name="viewport"]');
+              assertEq(vp ? vp.getAttribute("content") : "", "width=device-width, initial-scale=1.0", "viewport meta unchanged");
+              assertEq(g.win.getComputedStyle(g.doc.documentElement).touchAction, "manipulation", "html touch-action");
+              const tile = g.doc.querySelector('.tile[data-row="0"][data-col="0"]');
+              assertEq(g.win.getComputedStyle(tile).touchAction, "manipulation", "tile touch-action");
+
+              // Verify @media (hover: none) and (pointer: coarse) sets .size-select font-size: 16px
+              let foundCoarseSelect16 = false;
+              for (const sheet of g.doc.styleSheets) {
+                let rules;
+                try { rules = sheet.cssRules; } catch (_) { continue; }
+                for (const rule of rules) {
+                  if (rule.type === g.win.CSSRule.MEDIA_RULE && rule.conditionText.includes("hover: none") && rule.conditionText.includes("pointer: coarse")) {
+                    for (const inner of rule.cssRules) {
+                      if (inner.selectorText === ".size-select" && inner.style.fontSize === "16px") {
+                        foundCoarseSelect16 = true;
+                      }
+                    }
+                  }
+                }
+              }
+              assert(foundCoarseSelect16, "coarse pointer media rule sets .size-select font-size: 16px");
+
+              // Simulate coarse pointer 16px select in Practice mode sheet at 320x568
+              g.doc.getElementById("mobileModeChip").click();
+              g.doc.getElementById("sheetEnterPracticeBtn").click();
+              g.doc.getElementById("mobileModeChip").click();
+              const sel = g.doc.getElementById("sheetPracticeSize");
+              sel.style.fontSize = "16px";
+              assert(g.doc.documentElement.scrollWidth <= 320, `320px overflow with 16px select: ${g.doc.documentElement.scrollWidth}`);
+              const modal = g.doc.querySelector("#modeSheet .modal");
+              assert(modal.scrollWidth <= modal.clientWidth + 1, `mode sheet horizontal overflow: ${modal.scrollWidth} > ${modal.clientWidth}`);
+            } finally {
+              g.destroy();
+            }
+          },
+        },
+        {
+          name: "Task 1 #3: Win banner meaning lines cover all 6 cases, stay out of share text, and persist on reopen",
+          async run() {
+            const winVia = async (rule, fn) => {
+              const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+              try {
+                if (rule !== "classic") {
+                  g.doc.querySelector(`#ruleModeGroup [data-rule="${rule}"]`).click();
+                }
+                await fn(g);
+                await sleep(1000);
+                const meaning = g.doc.getElementById("winMeaning").textContent;
+                const share = g.api.buildShareText();
+                // Close & reopen stats modal
+                g.doc.querySelector('[data-close="statsModal"]').click();
+                g.doc.getElementById("statsBtn").click();
+                const reopened = g.doc.getElementById("winMeaning").textContent;
+                return { meaning, reopened, share };
+              } finally {
+                g.destroy();
+              }
+            };
+
+            const check = (res, expected, label) => {
+              assertEq(res.meaning, expected, `${label} meaning`);
+              assertEq(res.reopened, expected, `${label} reopened meaning`);
+              assert(!res.share.includes(expected), `${label} must not appear in share text`);
+            };
+
+            // 1) Classic 0 slips, 1 run
+            check(await winVia("classic", async (g) => {
+              const p = g.api.getState().path;
+              for (let c = 0; c < p.length; c++) g.clickTile(p[c], c);
+            }), "Flawless. First try.", "classic 0 slips 1 run");
+
+            // 2) Classic 0 slips, >1 runs (discovery miss on Step 1)
+            check(await winVia("classic", async (g) => {
+              g.clickTile(g.wrongRow(0), 0);
+              await waitUnlocked(g);
+              const p = g.api.getState().path;
+              for (let c = 0; c < p.length; c++) g.clickTile(p[c], c);
+            }), "Perfect memory. The misses were just luck.", "classic 0 slips >1 runs");
+
+            // 3) Peek 1-2 slips
+            check(await winVia("flash", async (g) => {
+              await sleep(5000);
+              const p = g.api.getState().path;
+              g.clickTile(g.wrongRow(0), 0);
+              await waitUnlocked(g);
+              for (let c = 0; c < p.length; c++) g.clickTile(p[c], c);
+            }), "Great run. Your memory barely slipped.", "peek 1 slip");
+
+            // 4) Classic 3+ slips (solve Step 1, reset on Step 2, then slip Step 1 three times)
+            check(await winVia("classic", async (g) => {
+              const p = g.api.getState().path;
+              const w0 = g.wrongRow(0);
+              g.clickTile(p[0], 0);
+              g.clickTile(g.wrongRow(1), 1);
+              await waitUnlocked(g);
+              for (let i = 0; i < 3; i++) {
+                g.clickTile(w0, 0);
+                await waitUnlocked(g);
+              }
+              assert(g.api.getState().slips >= 3, `expected >=3 slips, got ${g.api.getState().slips}`);
+              for (let c = 0; c < p.length; c++) g.clickTile(p[c], c);
+            }), "You made it. Fewer slips is the goal.", "classic 3+ slips");
+
+            // 5) Deduction 0 misses
+            check(await winVia("deduction", async (g) => {
+              const p = g.api.getState().path;
+              for (let c = 0; c < p.length; c++) g.clickTile(p[c], c);
+            }), "Flawless. Not one miss.", "deduction 0 misses");
+
+            // 6) Deduction 1+ misses
+            check(await winVia("deduction", async (g) => {
+              const p = g.api.getState().path;
+              g.clickTile(g.wrongRow(0), 0);
+              await sleep(300);
+              for (let c = 0; c < p.length; c++) g.clickTile(p[c], c);
+            }), "You made it. Fewer misses is the goal.", "deduction 1+ misses");
+          },
+        },
+        {
+          name: "Task 1 #4: Phone mode sheet rule captions fit one line at 320/375px and buttons are >=44px tall",
+          async run() {
+            const expected = {
+              classic: "No preview",
+              flash: "See it once",
+              deduction: "No resets",
+            };
+            for (const vp of [{ width: 320, height: 568 }, { width: 375, height: 667 }]) {
+              const g = await mountGame({ clock: [2026, 12, 22, 12, 0, 0], viewport: vp });
+              try {
+                g.doc.getElementById("mobileModeChip").click();
+                const btns = Array.from(g.doc.querySelectorAll("#sheetRuleGroup .seg-btn"));
+                assertEq(btns.length, 3, "three rule buttons");
+                for (const btn of btns) {
+                  const rule = btn.dataset.rule;
+                  const cap = btn.querySelector(".seg-btn-cap");
+                  assert(cap, `${vp.width}px ${rule} caption element exists`);
+                  assertEq(cap.textContent.trim(), expected[rule], `${vp.width}px ${rule} caption text`);
+                  assert(btn.textContent.includes(expected[rule]), `${vp.width}px ${rule} accessible text includes caption`);
+                  const br = btn.getBoundingClientRect();
+                  assert(br.height >= 44, `${vp.width}px ${rule} button height ${br.height} < 44`);
+                  const cr = cap.getBoundingClientRect();
+                  assert(cr.height <= 20 && cap.scrollWidth <= cap.clientWidth + 1 && cr.right <= br.right + 1, `${vp.width}px ${rule} caption wrapped or clipped`);
+                }
+                const desc = g.doc.getElementById("sheetRuleDesc");
+                assert(desc && desc.textContent.trim().length > 10, `${vp.width}px full rule description remains below`);
+              } finally {
+                g.destroy();
+              }
+            }
+          },
+        },
       ];
 
       function writeProgress(results, passed, failed, complete) {

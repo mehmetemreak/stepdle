@@ -2,7 +2,7 @@
 
 A daily memory-path browser puzzle. Find the safe tile on every step, then do it again from memory.
 
-**[Play Live on GitHub Pages →](https://mehmetemreak.github.io/stepdle/)**
+**[Play Tiptoe →](https://tiptoe.day/)**
 
 ![Tiptoe Gameplay Preview](preview.svg)
 
