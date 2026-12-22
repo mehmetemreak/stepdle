@@ -263,6 +263,7 @@
   // --- DOM Elements ---
   const el = {
     appShell: document.getElementById("appShell"),
+    topbar: document.querySelector(".topbar"),
     puzzleBadge: document.getElementById("puzzleBadge"),
     mobileModeChip: document.getElementById("mobileModeChip"),
     mobileChipText: document.getElementById("mobileChipText"),
@@ -372,6 +373,27 @@
     peekSession = null;
     pendingTimeouts.forEach((id) => clearTimeout(id));
     pendingTimeouts = [];
+  }
+
+  function syncMobileChromeVars() {
+    if (!isMobilePortrait() || !el.appShell) {
+      if (el.appShell) {
+        el.appShell.style.removeProperty("--topbar-h");
+        el.appShell.style.removeProperty("--hud-bottom");
+        el.appShell.style.removeProperty("--offer-h");
+      }
+      return;
+    }
+    const topbarH = el.topbar ? Math.ceil(el.topbar.getBoundingClientRect().height) : 48;
+    const hudH = el.hud ? Math.ceil(el.hud.getBoundingClientRect().height) : 48;
+    const offerBtn = el.newDailyInlineBtn;
+    const offerH =
+      offerBtn && !offerBtn.classList.contains("hidden")
+        ? Math.max(44, Math.ceil(offerBtn.getBoundingClientRect().height))
+        : 44;
+    el.appShell.style.setProperty("--topbar-h", `${topbarH}px`);
+    el.appShell.style.setProperty("--hud-bottom", `${topbarH + hudH}px`);
+    el.appShell.style.setProperty("--offer-h", `${offerH}px`);
   }
 
   function clearPeekFit() {
@@ -554,6 +576,7 @@
     if (!isSeededDaily()) {
       if (el.newDailyInlineBtn) el.newDailyInlineBtn.classList.add("hidden");
       if (el.playNewDailyBtn) el.playNewDailyBtn.classList.add("hidden");
+      syncMobileChromeVars();
       return;
     }
 
@@ -585,6 +608,7 @@
           showToast(`Today's ${modeLabel} #${todayNum} is ready.`, 2800);
         }
       }
+      syncMobileChromeVars();
       return;
     }
 
@@ -604,6 +628,7 @@
       if (el.newDailyInlineBtn) el.newDailyInlineBtn.classList.add("hidden");
       if (el.playNewDailyBtn) el.playNewDailyBtn.classList.add("hidden");
     }
+    syncMobileChromeVars();
   }
 
   function handleDailyOfferClick(fromModal = false) {
@@ -896,6 +921,12 @@
     clearPeekFit();
     el.peekBarWrap.classList.add("hidden");
     updateTileStates();
+    if (
+      !activeModal &&
+      (document.activeElement === document.body || el.grid.contains(document.activeElement))
+    ) {
+      focusFirstActiveTile();
+    }
     scrollToMobileBottom(true);
     if (el.peekStatus) {
       el.peekStatus.textContent = "Peek ended. Play from memory.";
@@ -1732,6 +1763,7 @@
   });
 
   window.addEventListener("resize", () => {
+    syncMobileChromeVars();
     if (state.peeking) applyPeekFit();
   });
 
@@ -1823,6 +1855,7 @@
       getEffectiveStreak,
       buildShareText,
       syncNewDailyOffer,
+      syncMobileChromeVars,
       checkMidnightRollover,
       getPeekSession: () => (peekSession ? { ...peekSession } : null),
       getState: () => ({ ...state, path: [...state.path], colMisses: [...state.colMisses], colSlips: [...state.colSlips] }),

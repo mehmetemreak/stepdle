@@ -1207,7 +1207,7 @@ kbd {
     position: sticky;
     top: 0;
     z-index: 32;
-    height: 48px;
+    min-height: 48px;
     padding: 2px 0;
     background: var(--bg);
   }
@@ -1234,7 +1234,7 @@ kbd {
   .hud,
   .hud.no-runs {
     position: sticky;
-    top: 48px;
+    top: var(--topbar-h, 48px);
     z-index: 31;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: 6px 8px;
@@ -1258,13 +1258,17 @@ kbd {
   }
 
   .toast {
-    top: 106px;
+    top: calc(var(--hud-bottom, 96px) + 10px);
+  }
+
+  .app:has(#newDailyInlineBtn:not(.hidden)) .toast {
+    top: calc(var(--hud-bottom, 96px) + var(--offer-h, 44px) + 14px);
   }
 
   .board-stage {
     flex: 1;
     align-items: flex-end;
-    padding: 54px 0 8px;
+    padding: calc(var(--offer-h, 44px) + 12px) 0 8px;
   }
 
   .app.is-mobile-peeking .board-stage {
@@ -1350,7 +1354,7 @@ kbd {
 
   .col-label,
   .tile {
-    scroll-margin-top: 154px;
+    scroll-margin-top: calc(var(--hud-bottom, 96px) + var(--offer-h, 44px) + 16px);
     scroll-margin-bottom: 16px;
   }
 
@@ -1370,7 +1374,7 @@ kbd {
 
   #newDailyInlineBtn {
     position: fixed;
-    top: 102px;
+    top: calc(var(--hud-bottom, 96px) + 6px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 30;

@@ -81,7 +81,7 @@ def main():
             timeout=120,
         )
     except subprocess.TimeoutExpired:
-        print("ERROR: Headless browser timed out after 90s.", file=sys.stderr)
+        print("ERROR: Headless browser timed out after 120s.", file=sys.stderr)
         return 2
     finally:
         server.shutdown()

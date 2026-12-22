@@ -1309,6 +1309,63 @@
           },
         },
         {
+          name: "Unit 2 Review Fixes: toast clears offer, 130% text has no overlap, Peek restores focus safely",
+          async run() {
+            // P1 & P2: Toast clears offer at 320x568 & 390x844, and 130% font-size keeps HUD/offer/step clear
+            const viewports = [
+              { width: 320, height: 568 },
+              { width: 375, height: 667 },
+              { width: 390, height: 844 },
+            ];
+            for (const vp of viewports) {
+              const g = await mountGame({ clock: [2026, 12, 22, 23, 59, 0], viewport: vp });
+              try {
+                g.doc.documentElement.style.fontSize = "130%";
+                g.api.syncMobileChromeVars();
+                const s = g.api.getState();
+                g.clickTile(s.path[0], 0);
+                g.win.__setMockNow(2026, 12, 23, 0, 2, 0);
+                g.api.syncNewDailyOffer();
+                await sleep(120);
+
+                const hr = g.doc.getElementById("hud").getBoundingClientRect();
+                const br = g.doc.getElementById("newDailyInlineBtn").getBoundingClientRect();
+                const tr = g.doc.getElementById("toast").getBoundingClientRect();
+                const activeTile = g.doc.querySelector('.tile[data-row="0"][data-col="1"]').getBoundingClientRect();
+
+                assert(br.top >= hr.bottom - 1, `${vp.width}x${vp.height} @130%: offer overlaps HUD (${br.top} < ${hr.bottom})`);
+                assert(activeTile.top >= br.bottom - 1, `${vp.width}x${vp.height} @130%: active step overlaps offer (${activeTile.top} < ${br.bottom})`);
+                assert(tr.top >= br.bottom - 1, `${vp.width}x${vp.height} @130%: toast overlaps offer (${tr.top} < ${br.bottom})`);
+                assert(tr.bottom <= vp.height, `${vp.width}x${vp.height} @130%: toast outside viewport (${tr.bottom} > ${vp.height})`);
+              } finally {
+                g.destroy();
+              }
+            }
+
+            // P3: Peek restores focus to Step 1 when focus was on body, does not steal from header control
+            const gBody = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              gBody.doc.querySelector('#ruleModeGroup [data-rule="flash"]').click();
+              gBody.doc.activeElement && gBody.doc.activeElement.blur();
+              await sleep(5000);
+              const act = gBody.doc.activeElement;
+              assert(act && act.classList.contains("tile") && Number(act.dataset.col) === 0 && !act.disabled, "Peek end restores focus to Step 1 from body");
+            } finally {
+              gBody.destroy();
+            }
+
+            const gBtn = await mountGame({ clock: [2026, 12, 22, 12, 0, 0] });
+            try {
+              gBtn.doc.querySelector('#ruleModeGroup [data-rule="flash"]').click();
+              gBtn.doc.getElementById("themeModeBtn").focus();
+              await sleep(5000);
+              assertEq(gBtn.doc.activeElement, gBtn.doc.getElementById("themeModeBtn"), "Peek end does not steal focus from non-grid control");
+            } finally {
+              gBtn.destroy();
+            }
+          },
+        },
+        {
           name: "Two-tab save merge preserves other modes written externally",
           async run() {
             const g = await mountGame({ clock: [2026, 12, 22, 15, 0, 0] });
