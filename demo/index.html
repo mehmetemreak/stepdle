@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiptoe — Daily memory path puzzle</title>
+  <meta name="description" content="A daily memory path puzzle. Find the safe tile on every step, then do it again from memory." />
+  <meta property="og:title" content="Tiptoe" />
+  <meta property="og:description" content="A daily memory path puzzle. Find the safe tile on every step, then do it again from memory." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://tiptoe.day/demo/" />
+  <meta property="og:image" content="https://tiptoe.day/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      var m = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      var p = m === "dark" ? "dusk" : "stone";
+      try {
+        var saved = JSON.parse(localStorage.getItem("tiptoe_demo_theme_v1") || "null");
+        if (saved && (saved.mode === "light" || saved.mode === "dark")) {
+          m = saved.mode;
+          p = m === "dark" ? "dusk" : "stone";
+        }
+        if (saved && saved.customPalette && (saved.palette === "stone" || saved.palette === "dusk")) {
+          p = saved.palette;
+        }
+      } catch (_) {}
+      document.documentElement.dataset.palette = p;
+      document.documentElement.dataset.mode = m;
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=1" />
+</head>
+<body>
+  <div id="appShell" class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" id="helpBtn" class="icon-btn" aria-label="How to play">?</button>
+      </div>
+      <div class="brand">
+        <h1 class="wordmark" aria-label="Tiptoe"><span aria-hidden="true">t</span><span aria-hidden="true">i</span><span aria-hidden="true">p</span><span class="wordmark-accent" aria-hidden="true">t</span><span aria-hidden="true">o</span><span aria-hidden="true">e</span></h1>
+        <span id="puzzleBadge" class="badge desktop-only">Daily #1</span>
+        <button type="button" id="mobileModeChip" class="mode-chip mobile-only" aria-haspopup="dialog" aria-controls="modeSheet" aria-label="Change mode or view run details">
+          <span id="mobileChipText">Daily · Classic</span>
+          <span class="chip-caret" aria-hidden="true">▾</span>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <button type="button" id="soundBtn" class="icon-btn" aria-label="Sound" aria-pressed="true" title="Mute sound">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4z"></path>
+            <path class="sound-waves" d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"></path>
+            <path class="sound-off" d="m16 9 6 6M22 9l-6 6" style="display:none"></path>
+          </svg>
+        </button>
+        <button type="button" id="themeModeBtn" class="icon-btn" aria-label="Switch to dark mode" title="Toggle light or dark mode">☾</button>
+        <button type="button" id="statsBtn" class="icon-btn" aria-label="Statistics">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="controls-bar desktop-only" aria-label="Game modes">
+      <div class="segmented" id="boardModeGroup" role="group" aria-label="Board mode">
+        <button type="button" class="seg-btn active" data-board="daily" aria-pressed="true">Daily <span>5×12</span></button>
+        <button type="button" class="seg-btn" data-board="survivor" aria-pressed="false">Survivor <span>6×20</span></button>
+      </div>
+
+      <div class="segmented" id="ruleModeGroup" role="group" aria-label="Rule variant">
+        <button type="button" class="seg-btn active" data-rule="classic" aria-pressed="true">Classic</button>
+        <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false">Peek</button>
+        <button type="button" class="seg-btn" data-rule="deduction" aria-pressed="false">Deduction</button>
+      </div>
+    </section>
+
+    <p id="ruleDesc" class="rule-desc desktop-only" aria-live="polite">One wrong tile and you're back to Step 1. Your path is hidden; replay it from memory.</p>
+
+    <section id="hud" class="hud" aria-label="Current run stats">
+      <div class="hud-item">
+        <span class="hud-label">Step</span>
+        <span class="hud-value" id="hudStep">1 / 12</span>
+      </div>
+      <div class="hud-item desktop-only" id="hudBestItem">
+        <span class="hud-label">Best step</span>
+        <span class="hud-value accent" id="hudBest">0 / 12</span>
+      </div>
+      <div class="hud-item desktop-only" id="hudRunsItem">
+        <span class="hud-label">Runs</span>
+        <span class="hud-value" id="hudAttempts">1</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label" id="hudMissLabel">Slips</span>
+        <span class="hud-value" id="hudMistakes">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Time</span>
+        <span class="hud-value mono" id="hudTime">00:00</span>
+      </div>
+    </section>
+
+    <div id="peekBarWrap" class="peek-bar-wrap hidden">
+      <div class="peek-label">Memorize the path… <span id="peekSeconds">2.5s</span></div>
+      <div class="peek-track"><div id="peekFill" class="peek-fill"></div></div>
+    </div>
+    <div id="peekStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <main class="board-stage">
+      <div id="boardScroll" class="board-scroll">
+        <div id="boardWrap" class="board-wrap">
+          <div id="rowHints" class="row-hints" aria-hidden="true"></div>
+          <div class="grid-column-area">
+            <div id="grid" class="grid" role="group" aria-label="Memory path grid"></div>
+            <div id="colLabels" class="col-labels" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <div class="footer-left">
+        <span class="hint-text keyboard-only">Keys <kbd>1</kbd>–<kbd id="maxKeyHint">5</kbd> pick a tile in the active step</span>
+        <div class="palette-switch desktop-only" id="desktopPaletteGroup" role="group" aria-label="Color palette">
+          <button type="button" class="palette-pill active" data-palette="stone" aria-pressed="true">Stone</button>
+          <button type="button" class="palette-pill" data-palette="dusk" aria-pressed="false">Dusk</button>
+        </div>
+      </div>
+      <div class="footer-actions">
+        <button type="button" id="enterPracticeBtn" class="btn secondary desktop-only">Play Practice</button>
+        <button type="button" id="enterChaosBtn" class="btn secondary desktop-only">Play Chaos</button>
+        <button type="button" id="exitPracticeBtn" class="btn secondary desktop-only hidden">&larr; Back to Daily</button>
+        <select id="practiceSizeSelect" class="size-select desktop-only hidden" aria-label="Board size">
+          <option value="5x12">5×12 (Daily size)</option>
+          <option value="6x20">6×20 (Survivor size)</option>
+          <option value="4x8">4×8 (Quick)</option>
+        </select>
+        <button type="button" id="newBoardBtn" class="btn secondary desktop-only hidden">New board</button>
+        <button type="button" id="newDailyInlineBtn" class="btn secondary hidden">Today's daily &rarr;</button>
+        <button type="button" id="shareInlineBtn" class="btn primary hidden">See result</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Mobile Mode Bottom Sheet -->
+  <div id="modeSheet" class="modal-backdrop sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modeSheetTitle">
+    <div class="modal sheet">
+      <div class="modal-header">
+        <h2 id="modeSheetTitle">Game mode</h2>
+        <button type="button" class="close-btn" data-close="modeSheet" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body sheet-body">
+        <div id="sheetPracticeWarn" class="sheet-warn hidden" role="alert">
+          Switching mode or size will start a new Practice board.
+        </div>
+
+        <div class="sheet-section">
+          <div class="sheet-label">Daily puzzles</div>
+          <div class="segmented sheet-seg" id="sheetBoardGroup" role="group" aria-label="Board mode">
+            <button type="button" class="seg-btn active" data-board="daily" aria-pressed="true">Daily <span>5×12</span></button>
+            <button type="button" class="seg-btn" data-board="survivor" aria-pressed="false">Survivor <span>6×20</span></button>
+          </div>
+        </div>
+
+        <div class="sheet-section">
+          <div class="sheet-label">Rules</div>
+          <div class="segmented sheet-seg" id="sheetRuleGroup" role="group" aria-label="Rule variant">
+            <button type="button" class="seg-btn active" data-rule="classic" aria-pressed="true"><span class="seg-btn-title">Classic</span> <span class="seg-btn-cap">No preview</span></button>
+            <button type="button" class="seg-btn" data-rule="flash" aria-pressed="false"><span class="seg-btn-title">Peek</span> <span class="seg-btn-cap">See it once</span></button>
+            <button type="button" class="seg-btn" data-rule="deduction" aria-pressed="false"><span class="seg-btn-title">Deduction</span> <span class="seg-btn-cap">No resets</span></button>
+          </div>
+          <p id="sheetRuleDesc" class="sheet-rule-desc">One wrong tile and you're back to Step 1. Your path is hidden; replay it from memory.</p>
+        </div>
+
+        <div class="sheet-stats">
+          <div class="stat-box">
+            <div class="stat-num" id="sheetBest">0 / 12</div>
+            <div class="stat-lbl">Best step</div>
+          </div>
+          <div class="stat-box" id="sheetRunsBox">
+            <div class="stat-num" id="sheetRuns">1</div>
+            <div class="stat-lbl">Runs</div>
+          </div>
+        </div>
+
+        <div class="sheet-section sheet-divider">
+          <div class="sheet-label">Free play</div>
+          <div id="sheetFreePlayBtns" class="sheet-practice-row">
+            <button type="button" id="sheetEnterPracticeBtn" class="btn secondary">Play Practice</button>
+            <button type="button" id="sheetEnterChaosBtn" class="btn secondary">Play Chaos</button>
+          </div>
+          <div id="sheetPracticeControls" class="sheet-practice-col hidden">
+            <div class="sheet-practice-row">
+              <select id="sheetPracticeSize" class="size-select" aria-label="Board size">
+                <option value="5x12">5×12 (Daily size)</option>
+                <option value="6x20">6×20 (Survivor size)</option>
+                <option value="4x8">4×8 (Quick)</option>
+              </select>
+              <button type="button" id="sheetNewBoardBtn" class="btn secondary">New board</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sheet-section sheet-divider sheet-theme-row">
+          <div class="sheet-label">Palette</div>
+          <div class="palette-switch sheet-palette" id="sheetPaletteGroup" role="group" aria-label="Color palette">
+            <button type="button" class="palette-pill active" data-palette="stone" aria-pressed="true">Stone</button>
+            <button type="button" class="palette-pill" data-palette="dusk" aria-pressed="false">Dusk</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="helpTitle">How to play</h2>
+        <button type="button" class="close-btn" data-close="helpModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Cross the grid from <strong>Step 1</strong> to the finish. Each step has <strong>one safe tile</strong>. It's always next to the last safe tile: straight ahead or one over.</p>
+        <ul class="rules-list">
+          <li><strong>Classic:</strong> One wrong tile and you're back to Step 1. Your path is hidden; replay it from memory.</li>
+          <li><strong>Peek:</strong> See the whole path once, then play Classic.</li>
+          <li><strong>Deduction:</strong> Wrong tiles stay marked and you keep your step. No reset.</li>
+        </ul>
+        <p class="small-note" style="margin-bottom: 10px;">A <strong>slip</strong> is a memory error: a wrong tile on a step you've already cleared, a tile you already saw was wrong, or any miss in Peek.</p>
+        <p class="small-note" style="margin-bottom: 10px;">Result grid: 🟩 first try · 🟨 1 miss · 🟧 2+ misses · 🟥 memory slip.</p>
+        <p class="small-note mobile-only" style="margin-bottom: 10px;">Tap the mode button at the top to switch board, rules, or play Practice.</p>
+        <div class="legend">
+          <div class="legend-item"><span class="swatch safe">✓</span> Safe tile</div>
+          <div class="legend-item"><span class="swatch wrong">✕</span> Wrong tile</div>
+          <div class="legend-item"><span class="swatch active"></span> Active step</div>
+          <div class="legend-item"><span class="swatch best-cue">7</span> Best step</div>
+        </div>
+        <p class="small-note keyboard-only">Keyboard: press <kbd>1</kbd>–<kbd id="helpMaxKey">5</kbd> to pick a tile in the active step.</p>
+        <div class="modal-links">
+          <a id="feedbackLink" href="https://github.com/mehmetemreak/stepdle/issues/new" target="_blank" rel="noopener noreferrer">Send feedback</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/mehmetemreak/stepdle" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://buymeacoffee.com/mehmetemreak" target="_blank" rel="noopener noreferrer">Support</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats / Result Modal -->
+  <div id="statsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="statsTitle">Statistics</h2>
+        <button type="button" class="close-btn" data-close="statsModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="winBanner" class="win-banner hidden">
+          <div class="win-title">Path cleared!</div>
+          <div id="winMeaning" class="win-meaning"></div>
+          <div id="winSummary" class="win-sub"></div>
+          <div id="winTodayProgress" class="win-today hidden"></div>
+        </div>
+        <button type="button" id="playNewDailyBtn" class="btn secondary full hidden stats-new-daily">Play today's daily &rarr;</button>
+
+        <div id="statsModeScope" class="stats-mode-scope">Daily · Classic</div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-num" id="statPlayed">0</div>
+            <div class="stat-lbl">Wins</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="statStreak">0</div>
+            <div class="stat-lbl">Daily streak</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="statMaxStreak">0</div>
+            <div class="stat-lbl">Max streak</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="statBestAttempts">—</div>
+            <div class="stat-lbl" id="statBestLabel">Best slips</div>
+          </div>
+        </div>
+
+        <div id="shareSection" class="share-section hidden">
+          <div class="share-label">Your result (no spoilers)</div>
+          <pre id="sharePreview" class="share-preview"></pre>
+          <div class="share-actions">
+            <button type="button" id="copyShareBtn" class="btn primary full">Copy result</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sound.js?v=1"></script>
+  <script src="game.js?v=1"></script>
+</body>
+</html>
