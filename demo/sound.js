@@ -89,5 +89,15 @@ window.TiptoeSound = (() => {
   });
   render();
 
+  // The phone header has room for three buttons, so light/dark moves to the mode sheet there.
+  const themeBtn = document.getElementById("themeModeBtn");
+  const phone = window.matchMedia("(max-width: 600px)");
+  function placeThemeBtn() {
+    if (phone.matches) document.querySelector(".sheet-theme-row").appendChild(themeBtn);
+    else btn.after(themeBtn);
+  }
+  phone.addEventListener("change", placeThemeBtn);
+  placeThemeBtn();
+
   return { step, miss, slip, win };
 })();
